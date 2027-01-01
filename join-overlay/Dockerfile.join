@@ -1,0 +1,14 @@
+FROM ghcr.io/mastodon/mastodon:v5.0.4
+
+USER root
+
+COPY branding/ /opt/join-branding/
+COPY patch-mastodon-whitelabel.py /tmp/patch-mastodon-whitelabel.py
+
+RUN (command -v python3 >/dev/null 2>&1 || (apt-get update -qq && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*)) \
+ && python3 /tmp/patch-mastodon-whitelabel.py /opt/join-branding /opt/mastodon \
+ && rm -f /tmp/patch-mastodon-whitelabel.py \
+ && ruby -ryaml -e "YAML.load_file('/opt/mastodon/config/locales/en.yml'); puts 'EN_YML_VALID'" \
+ && chown -R mastodon:mastodon /opt/mastodon/public /opt/mastodon/config/locales /opt/mastodon/app/views
+
+USER mastodon

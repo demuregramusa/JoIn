@@ -1,0 +1,151 @@
+services:
+  db:
+    image: postgres:14-alpine
+    container_name: join-mastodon-db
+    restart: unless-stopped
+    shm_size: 256mb
+    networks:
+      - internal_network
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mastodon", "-d", "mastodon_production"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - ./postgres14:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: mastodon
+      POSTGRES_DB: mastodon_production
+      POSTGRES_PASSWORD: ${DB_PASS}
+
+  redis:
+    image: redis:7-alpine
+    container_name: join-mastodon-redis
+    restart: unless-stopped
+    networks:
+      - internal_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - ./redis:/data
+
+  web:
+    build:
+      context: ./cfg
+      dockerfile: Dockerfile.join
+    image: join-mastodon-web:v5.0.4
+    container_name: join-mastodon-web
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      BIND: "0.0.0.0"
+      PORT: "3000"
+    command: bundle exec puma -C config/puma.rb
+    networks:
+      - external_network
+      - internal_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --noproxy localhost http://127.0.0.1:3000/health | grep -q 'OK'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    ports:
+      - "127.0.0.1:3030:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./public/system:/opt/mastodon/public/system
+      - ./branding:/opt/mastodon/public/join-branding:ro
+
+  streaming:
+    image: ghcr.io/mastodon/mastodon-streaming:v5.0.4
+    container_name: join-mastodon-streaming
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      BIND: "0.0.0.0"
+      PORT: "4000"
+    command: node ./streaming/index.js
+    networks:
+      - external_network
+      - internal_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --noproxy localhost http://127.0.0.1:4000/api/v1/streaming/health | grep -q 'OK'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    ports:
+      - "127.0.0.1:3031:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  sidekiq:
+    image: join-mastodon-web:v5.0.4
+    container_name: join-mastodon-sidekiq
+    restart: unless-stopped
+    env_file: .env.production
+    command: bundle exec sidekiq
+    networks:
+      - external_network
+      - internal_network
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./public/system:/opt/mastodon/public/system
+      - ./branding:/opt/mastodon/public/join-branding:ro
+    healthcheck:
+      test: ["CMD-SHELL", "ps aux | grep -q '[s]idekiq'"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+
+  studio:
+    build:
+      context: ./studio
+      dockerfile: Dockerfile
+    image: join-studio:latest
+    container_name: join-creator-studio
+    restart: unless-stopped
+    env_file: .env.studio
+    environment:
+      PORT: "3032"
+      MEDIA_DIR: "/data/creator-media"
+      MASTODON_INTERNAL_URL: "http://web:3000"
+    networks:
+      - external_network
+      - internal_network
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:3032:3032"
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+    volumes:
+      - ./creator-media:/data/creator-media
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3032/api/creators/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+networks:
+  external_network:
+  internal_network:
+    internal: true

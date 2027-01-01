@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 186 64" width="186" height="64">
+  <defs>
+    <linearGradient id="wmBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0D0E1B"/>
+      <stop offset="100%" stop-color="#1F1A40"/>
+    </linearGradient>
+    <linearGradient id="wmSpark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="52%" stop-color="#6364FF"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="4" width="56" height="56" rx="14" fill="url(#wmBg)"/>
+  <g transform="translate(4.5, 4.5) scale(0.101)">
+    <path d="M294 118 V298 A88 88 0 0 1 132 338" fill="none" stroke="#FFFFFF" stroke-width="68" stroke-linecap="round"/>
+    <circle cx="174" cy="158" r="46" fill="url(#wmSpark)"/>
+  </g>
+  <text x="74" y="44" font-family="Inter, sans-serif" font-weight="800" font-size="36" letter-spacing="-0.03em" fill="#FFFFFF">JoIn<tspan dx="3" dy="-16" font-weight="600" font-size="13" opacity="0.72">™</tspan></text>
+</svg>
