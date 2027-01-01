@@ -157,7 +157,8 @@ const AccountNameHelp: FC<{
     setOpen((prev) => !prev);
   }, []);
 
-  const handle = `@${username}@${domain}`;
+  const isLocal = !domain || (typeof window !== 'undefined' && domain === window.location.hostname);
+  const handle = isLocal ? `@${username}` : `@${username}@${domain}`;
 
   return (
     <>
@@ -191,7 +192,7 @@ const AccountNameHelp: FC<{
           >
             <FormattedMessage
               id='account.name.help.header'
-              defaultMessage='A handle is like an email address'
+              defaultMessage='About this handle'
               tagName='h3'
             />
             <ol>

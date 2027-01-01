@@ -368,3 +368,76 @@ test('Creators removes cluttered pills, fixes logged-out CTA, uses X Light/Light
   assert.equal(/#6364ff|#563acc|#4338ca|#0f1020|#ececfe/i.test(enhanceCss), false, 'join-enhance.css must not contain legacy purple colors');
 });
 
+test('local handles render cleanly as @username without @join.demuregram.org across Studio, DOM scrubber, and Mastodon patcher', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const enhanceJs = fs.readFileSync(path.resolve(testDir, '..', '..', 'join-mastodon', 'branding', 'join-enhance.js'), 'utf8');
+  const patchPy = path.resolve(testDir, '..', '..', 'join-mastodon', 'patch-mastodon-whitelabel.py');
+
+  // Verify join-enhance.js defines cleanLocalHandles regex that strips local domain only
+  const match = enhanceJs.match(/const LOCAL_HANDLE_RE = (\/.*\/[gimsuy]*);/);
+  assert.ok(match, 'join-enhance.js must define LOCAL_HANDLE_RE');
+  const re = new RegExp(match[1].slice(1, match[1].lastIndexOf('/')), match[1].slice(match[1].lastIndexOf('/') + 1));
+  assert.equal('@Ceo@join.demuregram.org'.replace(re, '@$1'), '@Ceo');
+  assert.equal('CEO (@Ceo@join.demuregram.org) - JoIn'.replace(re, '@$1'), 'CEO (@Ceo) - JoIn');
+  assert.equal('support@join.demuregram.org'.replace(re, '@$1'), 'support@join.demuregram.org');
+  assert.equal('@alice@mastodon.social'.replace(re, '@$1'), '@alice@mastodon.social');
+
+  // Run real patch-mastodon-whitelabel.py against temp fixture of actual Mastodon v5.0.4 minified JS & Ruby files
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'join-handle-patch-'));
+  const tmpBrand = fs.mkdtempSync(path.join(os.tmpdir(), 'join-handle-brand-'));
+  try {
+    const helpersDir = path.join(tmpRoot, 'app', 'helpers');
+    const packsDir = path.join(tmpRoot, 'public', 'packs');
+    fs.mkdirSync(helpersDir, { recursive: true });
+    fs.mkdirSync(packsDir, { recursive: true });
+
+    fs.writeFileSync(
+      path.join(helpersDir, 'accounts_helper.rb'),
+      'def acct(account)\n  if account.local?\n    "@#{account.acct}@#{site_hostname}"\n  else\n    "@#{account.pretty_acct}"\n  end\nend\n',
+    );
+    fs.writeFileSync(
+      path.join(packsDir, 'ImmutablePropTypes-demo.js'),
+      'function Gu(e,t){let r=e.acct;return!r.includes(`@`)&&t&&(r=`${r}@${t}`),`@${r}`}\n',
+    );
+    fs.writeFileSync(
+      path.join(packsDir, 'account_header-demo.js'),
+      'function tf(e,s){let a=e.acct===e.username?`${e.username}@${s}`:e.acct;let h=`@${u}@${d}`;return `${h} account.name.help.header A handle is like an email address ${a}`}\n',
+    );
+    fs.writeFileSync(
+      path.join(packsDir, 'application-demo.js'),
+      'let x=t.acct.includes(`@`)?t.acct:`${t.acct}@${F}`;\n',
+    );
+
+    execFileSync('python3', [patchPy, tmpBrand, tmpRoot], { stdio: 'pipe' });
+
+    const patchedRuby = fs.readFileSync(path.join(helpersDir, 'accounts_helper.rb'), 'utf8');
+    assert.match(patchedRuby, /"@#\{account\.acct\}"/);
+    assert.equal(patchedRuby.includes('@#{site_hostname}'), false);
+
+    // Find cache-busted JS outputs and syntax-check every single one with node --check!
+    const jsFiles = fs.readdirSync(packsDir).filter((f) => f.endsWith('.js'));
+    assert.equal(jsFiles.length, 3);
+    for (const jf of jsFiles) {
+      execFileSync('node', ['--check', path.join(packsDir, jf)], { stdio: 'pipe' });
+    }
+    const imm = fs.readFileSync(path.join(packsDir, jsFiles.find((f) => f.startsWith('ImmutablePropTypes-'))), 'utf8');
+    assert.match(imm, /return`@\$\{r\}`/);
+    assert.equal(imm.includes('${r}@${t}'), false);
+
+    const ah = fs.readFileSync(path.join(packsDir, jsFiles.find((f) => f.startsWith('account_header-'))), 'utf8');
+    assert.match(ah, /window\.location\.hostname/);
+    assert.match(ah, /About this handle/);
+    assert.equal(ah.includes('${e.username}@${s}'), false);
+
+    const appJs = fs.readFileSync(path.join(packsDir, jsFiles.find((f) => f.startsWith('application-'))), 'utf8');
+    assert.equal(appJs.includes('${t.acct}@${F}'), false);
+    assert.match(appJs, /let x=t\.acct;/);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    fs.rmSync(tmpBrand, { recursive: true, force: true });
+  }
+});
+
+
