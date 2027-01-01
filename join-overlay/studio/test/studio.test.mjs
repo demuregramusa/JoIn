@@ -164,7 +164,7 @@ test('X/OnlyFans Creator Studio dashboard & Storefront render cleanly with zero 
   const eligibility = computeEligibilityChecklist({ profile, earnings, videos, readiness });
 
   const dashboardHtml = renderLayout({
-    title: 'Creator Studio',
+    title: 'Creators',
     activeNav: 'creators',
     session: { account_id: '1', username: 'creator1', display_name: 'Creator One' },
     cfg,
@@ -172,15 +172,18 @@ test('X/OnlyFans Creator Studio dashboard & Storefront render cleanly with zero 
     bodyHtml: renderCreatorDashboard({ cfg, readiness, profile, earnings, analytics, eligibility, videos, subscribers: [], ledger: [], payouts: [], activeTab: 'overview' }),
   });
 
-  // Verify X left rail places Videos & Creator Studio BEFORE New Post CTA
+  // Verify X left rail places Videos & Creators BEFORE Post CTA modal trigger
   const idxVideos = dashboardHtml.indexOf('href="/videos"');
   const idxStudio = dashboardHtml.indexOf('href="/creators"');
-  const idxPost = dashboardHtml.indexOf('href="/publish"');
-  assert.ok(idxVideos > 0 && idxStudio > idxVideos && idxPost > idxStudio, 'New Post CTA must sit below Videos and Creator Studio in the left rail');
+  const idxPost = dashboardHtml.indexOf('data-open-compose');
+  assert.ok(idxVideos > 0 && idxStudio > idxVideos && idxPost > idxStudio, 'Post CTA must sit below Videos and Creators in the left rail');
+  assert.match(dashboardHtml, /id="join-compose-modal"/);
+  assert.match(dashboardHtml, /What is happening\?!/);
 
-  for (const label of ['Overview', 'Analytics', 'Vault', 'Queue', 'Subscribers', 'Statements', 'Settings', 'Original Content Rewards']) {
+  for (const label of ['Overview', 'Analytics', 'Vault', 'Queue', 'Subscribers', 'Wallet', 'Settings', 'Original Content Rewards', 'Payout Wallet']) {
     assert.match(dashboardHtml, new RegExp(label));
   }
+  assert.equal(/Creator Studio/.test(dashboardHtml), false, 'Sidebar and headings must use single-word Creators instead of Creator Studio');
   assert.equal(/mastodon/i.test(dashboardHtml), false);
   assert.equal(/\sstyle="/i.test(dashboardHtml), false, 'Dashboard HTML must not contain inline style attributes');
 
@@ -230,6 +233,7 @@ test('join-enhance assets remove overlapping mobile bar and contain zero inline 
   assert.match(enhanceJs, /join-nav-mini-item/);
   assert.match(enhanceJs, /join-mobile-tab-item/);
   assert.match(enhanceJs, /join-menu-item/);
+  assert.equal(/'Creator Studio'|`Creator Studio`|"Creator Studio"/.test(enhanceJs), false, 'join-enhance.js must render single-word Creators label');
   assert.ok(studioCss.indexOf('.mobile-post-btn { display: none; }') > studioCss.indexOf('.btn {'), '.mobile-post-btn hide rule must come after .btn');
   assert.equal(/OnlyFans-style|OnlyFans\/X-style|X- &amp; OnlyFans/i.test(pagesMjs), false, 'User-facing copy must stay JoIn™-branded');
 });
@@ -293,7 +297,7 @@ test('renderCreatorLoginPage displays clear notice when OAuth is canceled or err
   assert.equal(/\sstyle="/i.test(canceled + errored), false);
 });
 
-test('Creator Studio removes cluttered pills, fixes logged-out CTA, and applies X/Twitter Light & Lights Out palettes site-wide', async () => {
+test('Creators removes cluttered pills, fixes logged-out CTA, uses X Light/Lights Out canvas with solid JoIn brand accent', async () => {
   const { fileURLToPath } = await import('node:url');
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const studioCss = fs.readFileSync(path.resolve(testDir, '..', 'src', 'ui', 'styles.css'), 'utf8');
@@ -304,7 +308,7 @@ test('Creator Studio removes cluttered pills, fixes logged-out CTA, and applies 
   const cfg = getConfig({ LOCAL_DOMAIN: 'join.demuregram.org' });
   const readiness = getReadiness(cfg);
   const loggedOutHtml = renderLayout({
-    title: 'Creator Studio',
+    title: 'Creators',
     activeNav: 'creators',
     session: null,
     cfg,
@@ -325,34 +329,42 @@ test('Creator Studio removes cluttered pills, fixes logged-out CTA, and applies 
   assert.match(loggedOutHtml, /Billing activation pending/);
   assert.equal(/href="\/api\/creators\/auth\/login\?next=%2Fcreators%3Ftab%3Dsettings"/.test(loggedOutHtml), true, 'Logged-out right-rail CTA must route through OAuth login');
 
-  // When signed in, right-rail CTA goes directly to settings
+  // When signed in, right-rail CTA routes straight to Payout Wallet
   const loggedInHtml = renderLayout({
-    title: 'Creator Studio',
+    title: 'Creators',
     activeNav: 'creators',
     session: { account_id: '1', username: 'alice' },
     cfg,
     readiness: { ...readiness, stripeConfigured: true },
     bodyHtml: '<div />',
   });
-  assert.match(loggedInHtml, /Payments &amp; payouts active/);
-  assert.match(loggedInHtml, /href="\/creators\?tab=settings">Configure monetization/);
+  assert.match(loggedInHtml, /Payouts &amp; billing active/);
+  assert.match(loggedInHtml, /href="\/creators\?tab=wallet">Open wallet/);
 
-  // Theme toggle hook & exact X/Twitter colors (zero purple/lavender tokens)
+  // Theme toggle hook, pure X Light/Dark surfaces, X 3-column widths, and solid JoIn trademark accent (#5250e6 / #5b59f5)
   assert.match(loggedOutHtml, /data-theme-toggle/);
   assert.match(clientJs, /data-theme-toggle/);
+  assert.match(clientJs, /join-compose-modal/);
+  assert.match(studioCss, /grid-template-columns:\s*275px minmax\(0, 600px\) 350px;/);
   assert.match(studioCss, /--bg-page:\s*#ffffff;/i);
   assert.match(studioCss, /--bg-page:\s*#000000;/i);
-  assert.match(studioCss, /--accent:\s*#1d9bf0;/i);
+  assert.match(studioCss, /--brand:\s*#5250e6;/i);
+  assert.match(studioCss, /--brand:\s*#5b59f5;/i);
   assert.match(studioCss, /--border:\s*#eff3f4;/i);
   assert.match(studioCss, /--border:\s*#2f3336;/i);
-  assert.equal(/#6364ff|#563acc|#4338ca|#2c2463|#0f1020|#f9f7fc|#181b2a/i.test(studioCss), false, 'styles.css must not contain legacy purple/lavender colors');
+  assert.match(studioCss, /\.btn-brand\s*\{/);
+  assert.match(studioCss, /dialog\.modal-compose\s*\{/);
+  assert.equal(/#1d9bf0|29,\s*155,\s*240/i.test(studioCss), false, 'styles.css must use solid JoIn trademark accent, not X blue');
+  assert.equal(/#6364ff|#563acc|#4338ca|#2c2463|#0f1020|#f9f7fc|#181b2a/i.test(studioCss), false, 'styles.css must not contain legacy purple/lavender wash colors');
 
-  // Entire Mastodon shell overrides to X/Twitter Light & Lights Out Dark
+  // Entire Mastodon shell overrides to X Light & Lights Out Dark + solid JoIn brand accent
   assert.match(enhanceCss, /html\[data-color-scheme="light"\]/);
   assert.match(enhanceCss, /html\[data-color-scheme="dark"\]/);
   assert.match(enhanceCss, /--base-color-bg:\s*#ffffff;/i);
   assert.match(enhanceCss, /--base-color-bg:\s*#000000;/i);
-  assert.match(enhanceCss, /--color-border-brand:\s*#1d9bf0;/i);
+  assert.match(enhanceCss, /--color-border-brand:\s*#5250e6;/i);
+  assert.match(enhanceCss, /--color-border-brand:\s*#5b59f5;/i);
+  assert.equal(/#1d9bf0|29,\s*155,\s*240/i.test(enhanceCss), false, 'join-enhance.css must use solid JoIn trademark accent, not X blue');
   assert.equal(/#6364ff|#563acc|#4338ca|#0f1020|#ececfe/i.test(enhanceCss), false, 'join-enhance.css must not contain legacy purple colors');
 });
 

@@ -147,7 +147,7 @@ app.get('/api/creators/auth/callback', async (req, res) => {
         cfg,
         readiness,
         bodyHtml: `
-          <header class="col-header"><div class="col-header-row"><h1>Creator Studio</h1></div></header>
+          <header class="col-header"><div class="col-header-row"><h1>Creators</h1></div></header>
           <div class="col-body">
             <div class="empty-state">
               <img src="/favicon.svg?v=3" alt="${escHtml(cfg.brandTm)}" class="empty-brand-mark" />
@@ -783,8 +783,8 @@ app.get('/videos', async (req, res) => {
   res.send(renderLayout({ title: 'Videos', activeNav: 'videos', session, cfg, readiness, bodyHtml }));
 });
 
-const STUDIO_TABS = new Set(['overview', 'analytics', 'vault', 'queue', 'subscribers', 'statements', 'settings']);
-const TAB_ALIASES = { videos: 'vault', subscriptions: 'subscribers', earnings: 'statements', payouts: 'statements' };
+const STUDIO_TABS = new Set(['overview', 'analytics', 'vault', 'queue', 'subscribers', 'wallet', 'settings']);
+const TAB_ALIASES = { videos: 'vault', subscriptions: 'subscribers', earnings: 'wallet', payouts: 'wallet', statements: 'wallet' };
 
 app.get('/creators', async (req, res) => {
   const session = await getSession(pool, req);
@@ -792,7 +792,7 @@ app.get('/creators', async (req, res) => {
   if (!session) {
     const authNotice = ['canceled', 'error'].includes(String(req.query.auth || '')) ? String(req.query.auth) : '';
     const bodyHtml = renderCreatorLoginPage({ cfg, readiness, authNotice });
-    return res.send(renderLayout({ title: 'Creator Studio', activeNav: 'creators', session: null, cfg, readiness, bodyHtml }));
+    return res.send(renderLayout({ title: 'Creators', activeNav: 'creators', session: null, cfg, readiness, bodyHtml }));
   }
   const [pRes, earnings, vids, subs, ledger, payouts] = await Promise.all([
     pool.query(`SELECT * FROM join_monetization.creator_profiles WHERE account_id = $1 LIMIT 1`, [session.account_id]),
@@ -834,7 +834,7 @@ app.get('/creators', async (req, res) => {
     payouts: payouts.rows,
     activeTab,
   });
-  return res.send(renderLayout({ title: 'Creator Studio', activeNav: 'creators', session, cfg, readiness, bodyHtml }));
+  return res.send(renderLayout({ title: 'Creators', activeNav: 'creators', session, cfg, readiness, bodyHtml }));
 });
 
 app.get('/creators/u/:username', async (req, res) => {

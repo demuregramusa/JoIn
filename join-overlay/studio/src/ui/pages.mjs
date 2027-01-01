@@ -96,8 +96,8 @@ export function renderVideosPage({ videos, filter, query, session }) {
           <div class="empty-state">
             <img src="/favicon.svg?v=3" alt="JoIn" class="empty-brand-mark" />
             <h3>No videos published yet</h3>
-            <p>Upload free previews, subscriber-only exclusives, or pay-per-view videos in Creator Studio and keep 90% of verified revenue.</p>
-            <a class="btn btn-primary" href="/creators">${session ? 'Upload to Vault' : 'Open Creator Studio'}</a>
+            <p>Upload free previews, subscriber-only exclusives, or pay-per-view videos in Creators and keep 90% of verified revenue.</p>
+            <a class="btn btn-brand" href="/creators">${session ? 'Upload to Vault' : 'Open Creators'}</a>
           </div>
         `
         : `<div class="video-grid">${videos.map((v) => renderVideoCard(v, { canPlay: Boolean(v._canPlay), isOwner: session && session.account_id === v.creator_account_id })).join('')}</div>`}
@@ -116,10 +116,10 @@ export function renderCreatorLoginPage({ cfg, readiness, authNotice = '' }) {
     <header class="col-header">
       <div class="col-header-row">
         <div>
-          <h1>Creator Studio</h1>
-          <div class="col-subtitle">Monetization, Analytics, Vault, Queue &amp; Statements</div>
+          <h1>Creators</h1>
+          <div class="col-subtitle">Monetization, Analytics, Vault, Queue &amp; Payout Wallet</div>
         </div>
-        <a class="btn btn-primary btn-xs mobile-post-btn" href="/publish">+ New Post</a>
+        <button type="button" class="btn btn-brand btn-xs mobile-post-btn" data-open-compose>Post</button>
       </div>
     </header>
     <div class="col-body">
@@ -127,9 +127,9 @@ export function renderCreatorLoginPage({ cfg, readiness, authNotice = '' }) {
       <div class="empty-state">
         <img src="/favicon.svg?v=3" alt="${esc(cfg.brandTm)}" class="empty-brand-mark" />
         <h3>Monetize your audience on ${esc(cfg.brandTm)}</h3>
-        <p>Manage everything in one creator studio: Original Content Rewards eligibility, monthly Subscriptions, Pay-Per-View Vault, scheduled Queue, Fan Tips, Analytics, and Stripe Connect Statements. Creators keep <strong>${esc(cfg.creatorSharePercent)}%</strong>.</p>
+        <p>Manage everything in one place: Original Content Rewards eligibility, monthly Subscriptions, Pay-Per-View Vault, scheduled Queue, Analytics, and your Creator Payout Wallet. Creators keep <strong>${esc(cfg.creatorSharePercent)}%</strong>.</p>
         ${readiness.oauthConfigured
-          ? `<a class="btn btn-primary" href="/api/creators/auth/login?next=/creators">Sign in with your JoIn account</a>`
+          ? `<a class="btn btn-contrast" href="/api/creators/auth/login?next=/creators">Sign in with your JoIn account</a>`
           : `<div class="banner banner-warn">OAuth sign-in is awaiting provisioning (${esc(readiness.missingOAuth.join(', '))}).</div>`}
       </div>
 
@@ -139,7 +139,7 @@ export function renderCreatorLoginPage({ cfg, readiness, authNotice = '' }) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16l-5.2 2.7 1-5.9-4.3-4.1 5.9-.9z"/></svg>
           </div>
           <h3>Original Content Rewards</h3>
-          <p>Track account, profile, published video, terms, and payout readiness in one place.</p>
+          <p>Bi-weekly payout eligibility tracking across account, profile, original video, terms, and wallet readiness.</p>
         </div>
         <div class="program-card">
           <div class="program-icon" aria-hidden="true">
@@ -157,10 +157,10 @@ export function renderCreatorLoginPage({ cfg, readiness, authNotice = '' }) {
         </div>
         <div class="program-card">
           <div class="program-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M16 14h2"/></svg>
           </div>
-          <h3>Statements &amp; Tips</h3>
-          <p>Itemized earnings ledger, configurable quick-tip presets, direct payouts, and CSV export.</p>
+          <h3>Payout Wallet &amp; Tips</h3>
+          <p>Track available balance, $30 minimum payout status, quick-tip presets, direct bank deposits, and CSV statements.</p>
         </div>
       </div>
     </div>
@@ -186,7 +186,7 @@ export function renderCreatorDashboard({
     ['vault', 'Vault'],
     ['queue', 'Queue'],
     ['subscribers', 'Subscribers'],
-    ['statements', 'Statements'],
+    ['wallet', 'Wallet'],
     ['settings', 'Settings'],
   ];
 
@@ -199,19 +199,19 @@ export function renderCreatorDashboard({
   const tipMenuText = tipMenu.map((t) => `${t.label}: ${(t.amount_cents / 100).toFixed(2)}`).join('\n');
 
   const stripeBanner = readiness.stripeConfigured
-    ? `<div class="banner banner-ok"><div><strong>Stripe Live Payments Active</strong> — Subscriptions, pay-per-view unlocks, and tips process live. You keep <strong>${esc(cfg.creatorSharePercent)}%</strong> (${esc(cfg.platformFeePercent)}% platform fee).</div></div>`
-    : `<div class="banner banner-warn"><div><strong>Live Stripe Checkout Not Yet Configured</strong> — Upload videos, schedule your Queue, manage Vault folders, and configure pricing now. Live charges &amp; payouts activate once <code>${esc(readiness.missingStripe.join(', '))}</code> are configured on the server. No payments are ever simulated.</div></div>`;
+    ? `<div class="banner banner-ok"><div><strong>Live Billing &amp; Payouts Active</strong> — Subscriptions, pay-per-view unlocks, and tips process live. You keep <strong>${esc(cfg.creatorSharePercent)}%</strong> (${esc(cfg.platformFeePercent)}% platform fee).</div></div>`
+    : `<div class="banner banner-warn"><div><strong>Billing Activation Pending</strong> — Upload videos, schedule your Queue, manage Vault folders, and configure pricing now. Live charges &amp; payouts activate once <code>${esc(readiness.missingStripe.join(', '))}</code> are configured on the server. No payments are ever simulated.</div></div>`;
 
   return `
     <header class="col-header">
       <div class="col-header-row">
         <div>
-          <h1>Creator Studio</h1>
+          <h1>Creators</h1>
           <div class="col-subtitle">@${esc(profile.username)} · ${esc(cfg.creatorSharePercent)}% creator share</div>
         </div>
         <div class="creator-head-actions">
-          <a class="btn btn-primary btn-xs mobile-post-btn" href="/publish">+ Post</a>
-          <a class="btn btn-secondary btn-sm" href="/creators/u/${encodeURIComponent(profile.username)}">My Storefront</a>
+          <button type="button" class="btn btn-brand btn-xs mobile-post-btn" data-open-compose>Post</button>
+          <a class="btn btn-ghost btn-sm" href="/creators/u/${encodeURIComponent(profile.username)}">Storefront</a>
         </div>
       </div>
       <div class="tabs" role="tablist">
@@ -221,7 +221,7 @@ export function renderCreatorDashboard({
     <div class="col-body">
       ${stripeBanner}
 
-      <!-- 1. OVERVIEW (X Creator Studio Hub) -->
+      <!-- 1. OVERVIEW (Creators Hub) -->
       <section data-tab-panel="overview" class="${activeTab === 'overview' ? '' : 'hidden'}">
         <div class="kpi-grid">
           <div class="kpi-card">
@@ -230,7 +230,7 @@ export function renderCreatorDashboard({
             <div class="kpi-sub">Gross ${esc(formatUsd(earnings.grossCents))} · ${esc(cfg.creatorSharePercent)}% share</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">Available Balance</div>
+            <div class="kpi-label">Wallet Balance</div>
             <div class="kpi-val">${esc(formatUsd(earnings.availableCents))}</div>
             <div class="kpi-sub">Withdrawn ${esc(formatUsd(earnings.withdrawnCents))}</div>
           </div>
@@ -273,17 +273,17 @@ export function renderCreatorDashboard({
           </div>
           <div class="program-card">
             <div class="program-head">
-              <h3>Queue &amp; Statements</h3>
+              <h3>Queue &amp; Wallet</h3>
               <span class="status-pill pending">${queueVideos.length} queued</span>
             </div>
             <p>${analytics.draftCount} draft · ${analytics.scheduledCount} scheduled · ${esc(formatUsd(earnings.availableCents))} available.</p>
-            <button type="button" class="btn btn-ghost btn-xs" data-jump-tab="statements">View Statements</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-jump-tab="wallet">Open Wallet</button>
           </div>
         </div>
 
         <div class="panel">
           <h2>Original Content Rewards — Eligibility Checklist</h2>
-          <p class="panel-sub">Real database &amp; server readiness checks for your JoIn creator account. No metrics are estimated or simulated.</p>
+          <p class="panel-sub">Real database &amp; server readiness checks for your JoIn creator account. Minimum payout threshold is $30.00 on a bi-weekly cycle.</p>
           <ul class="checklist">
             ${eligibility.map((item) => `
               <li>
@@ -451,23 +451,24 @@ export function renderCreatorDashboard({
         </div>
       </section>
 
-      <!-- 6. STATEMENTS (OnlyFans Balances, Ledger, Payouts & Stripe Express) -->
-      <section data-tab-panel="statements" class="${activeTab === 'statements' ? '' : 'hidden'}">
+      <!-- 6. WALLET (Payout Wallet, Balances, Ledger & Direct Bank Rail) -->
+      <section data-tab-panel="wallet" class="${activeTab === 'wallet' ? '' : 'hidden'}">
         <div class="kpi-grid">
-          <div class="kpi-card"><div class="kpi-label">Gross Volume</div><div class="kpi-val">${esc(formatUsd(earnings.grossCents))}</div><div class="kpi-sub">Fees: ${esc(formatUsd(earnings.feeCents))} (${esc(cfg.platformFeePercent)}%)</div></div>
-          <div class="kpi-card"><div class="kpi-label">Available to Withdraw</div><div class="kpi-val">${esc(formatUsd(earnings.availableCents))}</div><div class="kpi-sub">Net creator share (${esc(cfg.creatorSharePercent)}%)</div></div>
+          <div class="kpi-card"><div class="kpi-label">Available Balance</div><div class="kpi-val">${esc(formatUsd(earnings.availableCents))}</div><div class="kpi-sub">Net creator share (${esc(cfg.creatorSharePercent)}%)</div></div>
+          <div class="kpi-card"><div class="kpi-label">Minimum Payout</div><div class="kpi-val">$30.00</div><div class="kpi-sub">Bi-weekly payout cycle</div></div>
           <div class="kpi-card"><div class="kpi-label">Withdrawn</div><div class="kpi-val">${esc(formatUsd(earnings.withdrawnCents))}</div><div class="kpi-sub">Completed &amp; requested</div></div>
+          <div class="kpi-card"><div class="kpi-label">Gross Volume</div><div class="kpi-val">${esc(formatUsd(earnings.grossCents))}</div><div class="kpi-sub">Fees: ${esc(formatUsd(earnings.feeCents))} (${esc(cfg.platformFeePercent)}%)</div></div>
         </div>
 
         <div class="panel">
-          <h2>Stripe Connect Payouts</h2>
-          <p class="panel-sub">Connect your bank account via Stripe Express for direct deposits of your ${esc(cfg.creatorSharePercent)}% net earnings.</p>
+          <h2>Payout Wallet &amp; Bank Rail</h2>
+          <p class="panel-sub">Connect your bank account via Stripe Express for direct deposits of your ${esc(cfg.creatorSharePercent)}% net earnings. Payouts run on a bi-weekly cycle once your available balance reaches $30.00.</p>
           <div class="share-row">
             <span class="banner banner-inline ${profile.stripe_connect_onboarded ? 'banner-ok' : 'banner-info'}">
               ${profile.stripe_connect_onboarded ? 'Connected & Payouts Enabled' : profile.stripe_connect_account_id ? 'Onboarding In Progress' : 'Not Connected'}
             </span>
-            <button type="button" class="btn btn-primary btn-sm" data-stripe-connect>${profile.stripe_connect_account_id ? 'Manage Stripe Express' : 'Connect Bank Account'}</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-request-payout ${earnings.availableCents <= 0 ? 'disabled' : ''}>Withdraw (${esc(formatUsd(earnings.availableCents))})</button>
+            <button type="button" class="btn btn-brand btn-sm" data-stripe-connect>${profile.stripe_connect_account_id ? 'Manage Payout Account' : 'Connect Bank Account'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-request-payout ${earnings.availableCents < 3000 ? 'disabled' : ''}>Withdraw (${esc(formatUsd(earnings.availableCents))})</button>
           </div>
           ${payouts.length > 0
             ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Amount</th><th>Status</th><th>Transfer ID</th></tr></thead><tbody>${payouts.map((p) => `<tr><td>${esc(new Date(p.requested_at).toLocaleDateString('en-US'))}</td><td>${esc(formatUsd(p.amount_cents))}</td><td>${esc(p.status)}</td><td>${esc(p.stripe_transfer_id || 'pending')}</td></tr>`).join('')}</tbody></table></div>`
@@ -476,8 +477,8 @@ export function renderCreatorDashboard({
 
         <div class="panel">
           <div class="panel-head-row">
-            <h2>Earnings Ledger</h2>
-            <a class="btn btn-secondary btn-sm" href="/api/creators/earnings/export.csv">Export CSV</a>
+            <h2>Statements Ledger</h2>
+            <a class="btn btn-ghost btn-sm" href="/api/creators/earnings/export.csv">Export CSV</a>
           </div>
           <p class="panel-sub">Itemized subscriptions, pay-per-view unlocks, and fan tips.</p>
           ${ledger.length === 0

@@ -270,8 +270,8 @@ def patch_haml_and_erb_views() -> None:
                 f"    %meta{{ name: 'copyright', content: '{COPYRIGHT}' }}\n"
                 f"    %meta{{ name: 'author', content: '{COMPANY}' }}\n"
                 f"    %meta{{ property: 'og:site_name', content: '{SITE_TM}' }}\n"
-                "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=5' }\n"
-                "    %script{ src: '/join-enhance.js?v=5', defer: true }\n"
+                "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=6' }\n"
+                "    %script{ src: '/join-enhance.js?v=6', defer: true }\n"
             )
             if "  %body" in t:
                 t = t.replace("  %body", inject + "  %body", 1)
@@ -296,8 +296,8 @@ def patch_haml_and_erb_views() -> None:
                 t = t.replace(
                     "  %body",
                     "    %link{ rel: 'icon', href: '/favicon.svg?v=3', type: 'image/svg+xml' }\n"
-                    "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=5' }\n"
-                    "    %script{ src: '/join-enhance.js?v=5', defer: true }\n"
+                    "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=6' }\n"
+                    "    %script{ src: '/join-enhance.js?v=6', defer: true }\n"
                     "  %body",
                     1,
                 )
