@@ -4,19 +4,19 @@
  */
 
 :root {
-  --join-accent: #1d9bf0;
-  --join-accent-hover: #1a8cd8;
+  --join-accent: #5250e6;
+  --join-accent-hover: #4341cc;
   --join-obsidian: #0f1419;
-  --join-soft: rgba(29, 155, 240, 0.12);
-  /* Remap Mastodon indigo scale to neutral X/Twitter slate & blue so zero purple leaks */
+  --join-soft: rgba(82, 80, 230, 0.1);
+  /* Remap Mastodon indigo scale to pure X neutral surfaces + solid JoIn™ brand accent */
   --color-indigo-50: #ffffff;
   --color-indigo-100: #eff3f4;
   --color-indigo-200: #cfd9de;
-  --color-indigo-300: #8ecdf8;
-  --color-indigo-400: #1d9bf0;
-  --color-indigo-500: #1d9bf0;
-  --color-indigo-600: #1a8cd8;
-  --color-indigo-700: #0e6db3;
+  --color-indigo-300: #9a99ff;
+  --color-indigo-400: #5b59f5;
+  --color-indigo-500: #5250e6;
+  --color-indigo-600: #4341cc;
+  --color-indigo-700: #4341c7;
   --color-indigo-800: #2f3336;
   --color-indigo-900: #000000;
   --color-indigo-950: #000000;
@@ -33,74 +33,78 @@
   --color-grey-950: #000000;
 }
 
-/* X / Twitter Light Mode across the entire Mastodon app */
+/* Official X Light Mode surfaces + solid JoIn™ brand accent */
 html[data-color-scheme="light"] {
+  --join-accent: #5250e6;
+  --join-accent-hover: #4341cc;
   --base-color-bg: #ffffff;
   --base-color-bg-desktop: #ffffff;
   --base-color-fg: #0f1419;
   --base-color-fg-on-accent: #ffffff;
-  --base-color-fg-accent: #0e6db3;
-  --base-color-bg-accent: #0f1419;
+  --base-color-fg-accent: #4341c7;
+  --base-color-bg-accent: #5250e6;
   --color-bg-primary: #ffffff;
   --color-bg-desktop: #ffffff;
   --color-bg-highlight: rgba(15, 20, 25, 0.08);
   --color-bg-highlight-solid: #f7f9f9;
   --color-bg-secondary: #f7f9f9;
   --color-bg-tertiary: #eff3f4;
-  --color-bg-brand-base: #0f1419;
-  --color-bg-brand-base-hover: #272c30;
-  --color-bg-brand-soft: rgba(29, 155, 240, 0.12);
+  --color-bg-brand-base: #5250e6;
+  --color-bg-brand-base-hover: #4341cc;
+  --color-bg-brand-soft: rgba(82, 80, 230, 0.1);
   --color-bg-brand-softest: #f7f9f9;
   --color-text-primary: #0f1419;
   --color-text-secondary: #536471;
   --color-text-tertiary: #536471;
-  --color-text-brand: #0e6db3;
-  --color-text-brand-soft: #0e6db3;
-  --color-text-status-links: #0e6db3;
+  --color-text-brand: #4341c7;
+  --color-text-brand-soft: #4341c7;
+  --color-text-status-links: #4341c7;
   --color-text-on-brand-base: #ffffff;
   --color-border-primary: #eff3f4;
   --color-border-column: #eff3f4;
   --color-border-input: #cfd9de;
-  --color-border-brand: #1d9bf0;
+  --color-border-brand: #5250e6;
   --color-border-brand-soft: #cfd9de;
   --color-border-strong: #0f1419;
 }
 
-/* X / Twitter Dark Mode ("Lights Out" #000000) across the entire Mastodon app */
+/* Official X Lights Out (#000000) surfaces + solid JoIn™ brand accent */
 html[data-color-scheme="dark"],
 html:not([data-color-scheme]) {
+  --join-accent: #5b59f5;
+  --join-accent-hover: #6e6cff;
   --base-color-bg: #000000;
   --base-color-bg-desktop: #000000;
   --base-color-fg: #e7e9ea;
-  --base-color-fg-on-accent: #0f1419;
-  --base-color-fg-accent: #1d9bf0;
-  --base-color-bg-accent: #eff3f4;
+  --base-color-fg-on-accent: #ffffff;
+  --base-color-fg-accent: #9a99ff;
+  --base-color-bg-accent: #5b59f5;
   --color-bg-primary: #000000;
   --color-bg-desktop: #000000;
   --color-bg-highlight: rgba(231, 233, 234, 0.1);
   --color-bg-highlight-solid: #16181c;
   --color-bg-secondary: #16181c;
   --color-bg-tertiary: #202327;
-  --color-bg-brand-base: #eff3f4;
-  --color-bg-brand-base-hover: #d7dbdc;
-  --color-bg-brand-soft: rgba(29, 155, 240, 0.16);
+  --color-bg-brand-base: #5b59f5;
+  --color-bg-brand-base-hover: #6e6cff;
+  --color-bg-brand-soft: rgba(91, 89, 245, 0.18);
   --color-bg-brand-softest: #16181c;
   --color-text-primary: #e7e9ea;
   --color-text-secondary: #71767b;
   --color-text-tertiary: #71767b;
-  --color-text-brand: #1d9bf0;
-  --color-text-brand-soft: #1d9bf0;
-  --color-text-status-links: #1d9bf0;
-  --color-text-on-brand-base: #0f1419;
+  --color-text-brand: #9a99ff;
+  --color-text-brand-soft: #b2b1ff;
+  --color-text-status-links: #9a99ff;
+  --color-text-on-brand-base: #ffffff;
   --color-border-primary: #2f3336;
   --color-border-column: #2f3336;
   --color-border-input: #536471;
-  --color-border-brand: #1d9bf0;
+  --color-border-brand: #5b59f5;
   --color-border-brand-soft: #2f3336;
   --color-border-strong: #e7e9ea;
 }
 
-/* Force pure X black/white background on body & desktop shell */
+/* Force pure X white/black canvas on body */
 html[data-color-scheme="light"] body {
   background-color: #ffffff;
   color: #0f1419;
@@ -108,6 +112,23 @@ html[data-color-scheme="light"] body {
 html[data-color-scheme="dark"] body {
   background-color: #000000;
   color: #e7e9ea;
+}
+
+/* Official X compose modal shape & backdrop on Mastodon dialogs */
+.modal-root__modal,
+dialog[open] {
+  border-radius: 16px !important;
+  border: 1px solid var(--color-border-primary, #eff3f4) !important;
+  max-width: 600px;
+}
+.modal-root__overlay,
+dialog::backdrop {
+  background-color: rgba(91, 112, 131, 0.4) !important;
+}
+.compose-form .compose-form__publish-button-wrapper .button,
+.button--block {
+  border-radius: 9999px !important;
+  font-weight: 700;
 }
 
 a[href*="joinmastodon.org"] {

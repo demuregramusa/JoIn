@@ -10,7 +10,7 @@
   --bg-elevated: #ffffff;
   --bg-card: #ffffff;
   --bg-card-subtle: #f7f9f9;
-  --bg-soft: rgba(29, 155, 240, 0.12);
+  --bg-soft: rgba(82, 80, 230, 0.1);
   --bg-hover: rgba(15, 20, 25, 0.08);
   --bg-input: #eff3f4;
   --bg-header: rgba(255, 255, 255, 0.85);
@@ -18,19 +18,24 @@
   --border-strong: #cfd9de;
   --text: #0f1419;
   --text-muted: #536471;
-  --accent: #1d9bf0;
-  --accent-hover: #1a8cd8;
+  --brand: #5250e6;
+  --brand-hover: #4341cc;
+  --brand-text: #ffffff;
+  --accent: #5250e6;
+  --accent-hover: #4341cc;
   --accent-text: #ffffff;
-  --accent-on-soft: #0e6db3;
-  --link: #0e6db3;
-  --soft-border: rgba(29, 155, 240, 0.35);
-  --primary-btn-bg: #0f1419;
-  --primary-btn-hover: #272c30;
+  --accent-on-soft: #4341c7;
+  --link: #4341c7;
+  --soft-border: rgba(82, 80, 230, 0.28);
+  --primary-btn-bg: #5250e6;
+  --primary-btn-hover: #4341cc;
   --primary-btn-text: #ffffff;
   --contrast-bg: #0f1419;
   --contrast-bg-hover: #272c30;
   --contrast-text: #ffffff;
   --obsidian: #0f1419;
+  --modal-backdrop: rgba(91, 112, 131, 0.4);
+  --focus-ring: rgba(82, 80, 230, 0.24);
   --success-bg: rgba(0, 186, 124, 0.14);
   --success-text: #007a52;
   --success-dot: #00ba7c;
@@ -52,7 +57,7 @@
     --bg-elevated: #000000;
     --bg-card: #000000;
     --bg-card-subtle: #16181c;
-    --bg-soft: rgba(29, 155, 240, 0.16);
+    --bg-soft: rgba(91, 89, 245, 0.18);
     --bg-hover: rgba(231, 233, 234, 0.1);
     --bg-input: #202327;
     --bg-header: rgba(0, 0, 0, 0.65);
@@ -60,18 +65,23 @@
     --border-strong: #536471;
     --text: #e7e9ea;
     --text-muted: #71767b;
-    --accent: #1d9bf0;
-    --accent-hover: #1a8cd8;
-    --accent-on-soft: #1d9bf0;
-    --link: #1d9bf0;
-    --soft-border: rgba(29, 155, 240, 0.45);
-    --primary-btn-bg: #eff3f4;
-    --primary-btn-hover: #d7dbdc;
-    --primary-btn-text: #0f1419;
+    --brand: #5b59f5;
+    --brand-hover: #6e6cff;
+    --brand-text: #ffffff;
+    --accent: #5b59f5;
+    --accent-hover: #6e6cff;
+    --accent-on-soft: #b2b1ff;
+    --link: #9a99ff;
+    --soft-border: rgba(154, 153, 255, 0.35);
+    --primary-btn-bg: #5b59f5;
+    --primary-btn-hover: #6e6cff;
+    --primary-btn-text: #ffffff;
     --contrast-bg: #eff3f4;
     --contrast-bg-hover: #d7dbdc;
     --contrast-text: #0f1419;
     --obsidian: #16181c;
+    --modal-backdrop: rgba(91, 112, 131, 0.4);
+    --focus-ring: rgba(91, 89, 245, 0.35);
     --success-bg: rgba(0, 186, 124, 0.18);
     --success-text: #4ade80;
     --success-dot: #00ba7c;
@@ -94,7 +104,7 @@ html[data-theme="dark"] {
   --bg-elevated: #000000;
   --bg-card: #000000;
   --bg-card-subtle: #16181c;
-  --bg-soft: rgba(29, 155, 240, 0.16);
+  --bg-soft: rgba(91, 89, 245, 0.18);
   --bg-hover: rgba(231, 233, 234, 0.1);
   --bg-input: #202327;
   --bg-header: rgba(0, 0, 0, 0.65);
@@ -102,18 +112,23 @@ html[data-theme="dark"] {
   --border-strong: #536471;
   --text: #e7e9ea;
   --text-muted: #71767b;
-  --accent: #1d9bf0;
-  --accent-hover: #1a8cd8;
-  --accent-on-soft: #1d9bf0;
-  --link: #1d9bf0;
-  --soft-border: rgba(29, 155, 240, 0.45);
-  --primary-btn-bg: #eff3f4;
-  --primary-btn-hover: #d7dbdc;
-  --primary-btn-text: #0f1419;
+  --brand: #5b59f5;
+  --brand-hover: #6e6cff;
+  --brand-text: #ffffff;
+  --accent: #5b59f5;
+  --accent-hover: #6e6cff;
+  --accent-on-soft: #b2b1ff;
+  --link: #9a99ff;
+  --soft-border: rgba(154, 153, 255, 0.35);
+  --primary-btn-bg: #5b59f5;
+  --primary-btn-hover: #6e6cff;
+  --primary-btn-text: #ffffff;
   --contrast-bg: #eff3f4;
   --contrast-bg-hover: #d7dbdc;
   --contrast-text: #0f1419;
   --obsidian: #16181c;
+  --modal-backdrop: rgba(91, 112, 131, 0.4);
+  --focus-ring: rgba(91, 89, 245, 0.35);
   --success-bg: rgba(0, 186, 124, 0.18);
   --success-text: #4ade80;
   --success-dot: #00ba7c;
@@ -146,12 +161,12 @@ code {
   border-radius: 6px;
 }
 
-/* X (Twitter) 3-Column Shell */
+/* Official X 3-Column Desktop Shell (275px | 600px | 350px) */
 .x-shell {
-  max-width: 1260px;
+  max-width: 1265px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 252px minmax(0, 680px) 300px;
+  grid-template-columns: 275px minmax(0, 600px) 350px;
   justify-content: center;
   min-height: 100vh;
 }
@@ -168,15 +183,15 @@ code {
   scrollbar-width: thin;
   display: flex;
   flex-direction: column;
-  padding: 12px 4px 16px;
-  gap: 8px;
+  padding: 10px 8px 16px;
+  gap: 6px;
 }
 
 .brand-lockup {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  gap: 12px;
+  padding: 8px 12px;
   border-radius: var(--radius-pill);
   color: var(--text);
   text-decoration: none;
@@ -191,30 +206,34 @@ code {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin: 4px 0 12px;
+  margin: 4px 0 14px;
 }
 .side-nav a {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
+  gap: 18px;
+  padding: 11px 14px;
+  width: fit-content;
   border-radius: var(--radius-pill);
   color: var(--text);
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 24px;
   white-space: nowrap;
   text-decoration: none;
   transition: background-color 120ms ease;
 }
 .side-nav a:hover { background: var(--bg-hover); text-decoration: none; }
-.side-nav a.active { font-weight: 700; background: var(--bg-soft); }
-.side-nav svg { width: 22px; height: 22px; flex-shrink: 0; }
+.side-nav a.active { font-weight: 700; }
+.side-nav a.active svg { color: var(--brand); }
+.side-nav svg { width: 24px; height: 24px; flex-shrink: 0; }
 
-/* Primary "New Post" button strictly BELOW all nav items (X placement) */
+/* Primary "Post" pill button strictly BELOW all nav items (X placement) */
 .btn-post-cta {
-  width: 100%;
-  padding: 12px 18px;
-  font-size: 15px;
+  width: 92%;
+  min-height: 50px;
+  padding: 12px 24px;
+  font-size: 17px;
   font-weight: 700;
   margin: 2px 0 12px;
 }
@@ -468,7 +487,7 @@ code {
 .rail-footer-links { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 6px; }
 .rail-footer-links a { color: var(--text-muted); }
 
-/* Buttons (X/Twitter monochrome primary + crisp outlined/blue secondary) */
+/* Buttons (Solid JoIn brand accent, monochrome contrast, crisp outlined ghost) */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -487,6 +506,8 @@ code {
 }
 .btn:hover { text-decoration: none; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn-brand { background: var(--brand); color: var(--brand-text); }
+.btn-brand:hover { background: var(--brand-hover); }
 .btn-primary { background: var(--primary-btn-bg); color: var(--primary-btn-text); }
 .btn-primary:hover { background: var(--primary-btn-hover); }
 .btn-secondary { background: var(--bg-soft); color: var(--accent-on-soft); border-color: var(--soft-border); }
@@ -629,7 +650,7 @@ code {
 }
 .field input:focus, .field select:focus, .field textarea:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(29, 155, 240, 0.22);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 .field small { font-size: 12px; color: var(--text-muted); }
 
@@ -714,7 +735,7 @@ code {
   color: #fff;
 }
 .tier-pill.free { background: rgba(0, 186, 124, 0.94); }
-.tier-pill.subscribers { background: rgba(29, 155, 240, 0.95); }
+.tier-pill.subscribers { background: rgba(82, 80, 230, 0.94); }
 .tier-pill.ppv { background: rgba(15, 20, 25, 0.92); border: 1px solid rgba(255, 255, 255, 0.25); }
 .video-status-badge {
   position: absolute;
@@ -794,21 +815,156 @@ table.data-table th { font-size: 11.5px; text-transform: uppercase; letter-spaci
 
 /* Modals */
 dialog.modal {
-  border: 1px solid var(--border-strong);
-  border-radius: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
   padding: 0;
   max-width: 680px;
   width: calc(100% - 28px);
   background: var(--bg-elevated);
   color: var(--text);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.22);
 }
 dialog.modal-sm { max-width: 440px; }
-dialog.modal::backdrop { background: rgba(15, 16, 32, 0.65); backdrop-filter: blur(4px); }
+dialog.modal::backdrop { background: var(--modal-backdrop); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); }
 .modal-head h3 { margin: 0; font-size: 16px; font-weight: 800; }
 .modal-body { padding: 18px; }
 .modal-body video { width: 100%; max-height: 62vh; border-radius: 12px; background: #000; }
+
+/* X-exact Compose Post Modal */
+dialog.modal-compose {
+  max-width: 600px;
+  width: calc(100% - 24px);
+  margin: 5vh auto auto;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+}
+.compose-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 53px;
+  padding: 0 16px;
+}
+.compose-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.compose-icon-btn:hover { background: var(--bg-hover); }
+.compose-icon-btn svg { width: 20px; height: 20px; }
+.compose-drafts-link {
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--link);
+  text-decoration: none;
+}
+.compose-drafts-link:hover { background: var(--bg-soft); text-decoration: none; }
+.compose-modal-body {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 16px 12px;
+}
+.compose-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.compose-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  margin-top: 2px;
+  background: var(--bg-input);
+}
+.compose-editor {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.compose-editor textarea {
+  width: 100%;
+  min-height: 112px;
+  padding: 10px 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 20px;
+  line-height: 24px;
+}
+.compose-editor textarea::placeholder { color: var(--text-muted); }
+.compose-reply-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin: 4px 0 12px -8px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--link);
+}
+.compose-reply-pill svg { width: 15px; height: 15px; flex-shrink: 0; }
+.compose-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.compose-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -6px;
+}
+.compose-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-pill);
+  color: var(--brand);
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+.compose-tool-btn:hover { background: var(--bg-soft); text-decoration: none; }
+.compose-tool-btn svg { width: 19px; height: 19px; }
+.compose-submit-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.compose-count {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
 
 /* Legal prose */
 .legal-prose { line-height: 1.65; font-size: 14.5px; }
@@ -852,6 +1008,14 @@ dialog.modal::backdrop { background: rgba(15, 16, 32, 0.65); backdrop-filter: bl
   .col-header-row > div:first-child { flex: 1; min-width: 0; }
   .mobile-post-btn { display: inline-flex; flex-shrink: 0; }
   .form-grid, .program-grid { grid-template-columns: 1fr; }
+  dialog.modal-compose {
+    width: 100%;
+    max-width: 100%;
+    min-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
   .mobile-nav {
     display: flex;
     position: fixed;
@@ -881,7 +1045,7 @@ dialog.modal::backdrop { background: rgba(15, 16, 32, 0.65); backdrop-filter: bl
 }
 
 @media (forced-colors: active) {
-  .btn-primary, .btn-secondary, .btn-contrast, .btn-ghost, .theme-toggle {
+  .btn-brand, .btn-primary, .btn-secondary, .btn-contrast, .btn-ghost, .theme-toggle {
     border-color: ButtonText;
   }
 }

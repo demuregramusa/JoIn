@@ -437,6 +437,38 @@
     });
   }
 
+  // X-style Compose Post modal open, live counter & clean /publish handoff
+  const composeDlg = document.getElementById('join-compose-modal');
+  const composeText = document.getElementById('join-compose-text');
+  const composeCount = document.getElementById('join-compose-count');
+  const composeForm = document.getElementById('join-compose-form');
+  document.querySelectorAll('[data-open-compose]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (composeDlg && typeof composeDlg.showModal === 'function') {
+        composeDlg.showModal();
+        if (composeText) composeText.focus();
+      } else {
+        window.location.href = '/publish';
+      }
+    });
+  });
+  if (composeText && composeCount) {
+    const syncCount = () => { composeCount.textContent = `${composeText.value.length}/500`; };
+    composeText.addEventListener('input', syncCount);
+    syncCount();
+  }
+  if (composeForm) {
+    composeForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = (composeText?.value || '').trim();
+      if (text && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try { await navigator.clipboard.writeText(text); } catch {}
+      }
+      const target = text ? `/publish?text=${encodeURIComponent(text)}` : '/publish';
+      window.location.href = target;
+    });
+  }
+
   // Logout
   const logoutBtn = document.getElementById('join-logout-btn');
   if (logoutBtn) {

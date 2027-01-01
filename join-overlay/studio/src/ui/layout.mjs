@@ -60,18 +60,21 @@ export function renderLayout({
         <a href="/creators?tab=vault">Upload video to Vault</a>
         <a href="/creators?tab=queue">View scheduled Queue</a>
         <a href="/creators?tab=analytics">Open Analytics</a>
-        <a href="/creators/u/${encodeURIComponent(session.username)}">My Creator Storefront</a>
+        <a href="/creators?tab=wallet">Payout Wallet &amp; Statements</a>
+        <a href="/creators/u/${encodeURIComponent(session.username)}">My Storefront</a>
         <a href="/api/creators/earnings/export.csv">Export Statements CSV</a>
       </div>
     `
     : `
       <div class="rail-links">
         <a href="/videos">Browse creator videos</a>
-        <a href="/api/creators/auth/login?next=/creators">Open Creator Studio</a>
+        <a href="/api/creators/auth/login?next=/creators">Open Creators Hub</a>
         <a href="/auth/sign_up">Join ${esc(cfg.brandTm)}</a>
         <a href="/legal">Monetization terms</a>
       </div>
     `;
+
+  const composeAvatar = session?.avatar_url || '/favicon.svg?v=3';
 
   return `<!doctype html>
 <html lang="en">
@@ -94,8 +97,8 @@ export function renderLayout({
   <link rel="shortcut icon" href="/favicon.ico?v=3" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/studio-assets/styles.css?v=4" />
-  <script src="/studio-assets/client.js?v=3" defer></script>
+  <link rel="stylesheet" href="/studio-assets/styles.css?v=5" />
+  <script src="/studio-assets/client.js?v=4" defer></script>
 </head>
 <body>
   <div class="x-shell">
@@ -113,14 +116,14 @@ export function renderLayout({
           <a href="/home">${ICONS.home}<span>Home</span></a>
           <a href="/explore">${ICONS.explore}<span>Explore</span></a>
           <a href="/notifications">${ICONS.notifications}<span>Notifications</span></a>
-          <a href="/public">${ICONS.feeds}<span>Public Feeds</span></a>
+          <a href="/public">${ICONS.feeds}<span>Feeds</span></a>
           <a href="/videos" class="${activeNav === 'videos' ? 'active' : ''}">${ICONS.videos}<span>Videos</span></a>
-          <a href="/creators" class="${activeNav === 'creators' ? 'active' : ''}">${ICONS.creators}<span>Creator Studio</span></a>
+          <a href="/creators" class="${activeNav === 'creators' ? 'active' : ''}">${ICONS.creators}<span>Creators</span></a>
           ${session ? `<a href="/@${encodeURIComponent(session.username)}">${ICONS.profile}<span>Profile</span></a>` : ''}
-          <a href="/legal" class="${activeNav === 'legal' ? 'active' : ''}">${ICONS.legal}<span>Terms &amp; Legal</span></a>
+          <a href="/legal" class="${activeNav === 'legal' ? 'active' : ''}">${ICONS.legal}<span>Legal</span></a>
         </nav>
 
-        <a class="btn btn-primary btn-post-cta" href="/publish">${ICONS.post}<span>New Post</span></a>
+        <button type="button" class="btn btn-brand btn-post-cta" data-open-compose>Post</button>
 
         <div class="x-left-bottom">
           <button type="button" class="theme-toggle" id="join-theme-toggle" data-theme-toggle aria-label="Switch color theme">
@@ -136,14 +139,14 @@ export function renderLayout({
       ${bodyHtml}
     </main>
 
-    <aside class="x-right-rail" aria-label="Monetization summary and links">
+    <aside class="x-right-rail" aria-label="Wallet summary and links">
       <form class="rail-search" action="/videos" method="GET">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input type="search" name="q" placeholder="Search videos &amp; creators" aria-label="Search creator videos" />
+        <input type="search" name="q" placeholder="Search" aria-label="Search videos and creators" />
       </form>
 
       <section class="rail-card">
-        <h2>Creator Monetization</h2>
+        <h2>Creator Wallet</h2>
         <div class="rail-stat-row">
           <div>
             <div class="rail-stat-val">${esc(cfg.creatorSharePercent)}%</div>
@@ -156,20 +159,20 @@ export function renderLayout({
         </div>
         <div class="rail-status ${stripeLive ? 'rail-status-live' : 'rail-status-pending'}">
           <span class="rail-status-dot" aria-hidden="true"></span>
-          <span>${stripeLive ? 'Payments &amp; payouts active' : 'Billing activation pending'}</span>
+          <span>${stripeLive ? 'Payouts &amp; billing active' : 'Billing activation pending'}</span>
         </div>
         <p class="rail-note">
           ${stripeLive
-            ? 'Subscriptions, pay-per-view unlocks, and direct tips are active.'
-            : 'Upload videos, schedule your queue, and set pricing now. Live payments turn on once billing is connected.'}
+            ? 'Direct payouts, subscriptions, PPV unlocks, and tips are active ($30 min payout).'
+            : 'Upload videos, schedule your queue, and set pricing now. Payouts turn on once billing is connected.'}
         </p>
         ${session
-          ? '<a class="btn btn-contrast btn-sm btn-block" href="/creators?tab=settings">Configure monetization</a>'
+          ? '<a class="btn btn-contrast btn-sm btn-block" href="/creators?tab=wallet">Open wallet</a>'
           : '<a class="btn btn-contrast btn-sm btn-block" href="/api/creators/auth/login?next=%2Fcreators%3Ftab%3Dsettings">Sign in to configure</a>'}
       </section>
 
       <section class="rail-card">
-        <h2>Creator Shortcuts</h2>
+        <h2>Shortcuts</h2>
         ${rightRailQuick}
       </section>
 
@@ -190,8 +193,46 @@ export function renderLayout({
     <a href="/home">${ICONS.home}<span>Home</span></a>
     <a href="/explore">${ICONS.explore}<span>Explore</span></a>
     <a href="/videos" class="${activeNav === 'videos' ? 'active' : ''}">${ICONS.videos}<span>Videos</span></a>
-    <a href="/creators" class="${activeNav === 'creators' ? 'active' : ''}">${ICONS.creators}<span>Studio</span></a>
+    <a href="/creators" class="${activeNav === 'creators' ? 'active' : ''}">${ICONS.creators}<span>Creators</span></a>
   </nav>
+
+  <dialog id="join-compose-modal" class="modal modal-compose" aria-label="Create post">
+    <div class="compose-modal-head">
+      <button type="button" class="compose-icon-btn" data-close-modal aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+      <a class="compose-drafts-link" href="/creators?tab=queue">Drafts</a>
+    </div>
+    <form id="join-compose-form" class="compose-modal-body" action="/publish" method="GET">
+      <div class="compose-row">
+        <img class="compose-avatar" src="${esc(composeAvatar)}" alt="${esc(session?.username || cfg.brandName)}" />
+        <div class="compose-editor">
+          <textarea id="join-compose-text" name="text" rows="4" maxlength="500" placeholder="What is happening?!"></textarea>
+          <div class="compose-reply-pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+            <span>Everyone can reply</span>
+          </div>
+        </div>
+      </div>
+      <div class="compose-toolbar">
+        <div class="compose-tools">
+          <a href="/creators?tab=vault" class="compose-tool-btn" title="Upload video" aria-label="Upload video">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>
+          </a>
+          <a href="/creators?tab=queue" class="compose-tool-btn" title="Schedule" aria-label="Schedule">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>
+          </a>
+          <a href="/publish" class="compose-tool-btn" title="Full editor" aria-label="Full editor">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          </a>
+        </div>
+        <div class="compose-submit-wrap">
+          <span class="compose-count" id="join-compose-count">0/500</span>
+          <button type="submit" class="btn btn-brand btn-sm" id="join-compose-submit">Post</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="join-video-modal" class="modal" aria-label="Video player">
     <div class="modal-head">
