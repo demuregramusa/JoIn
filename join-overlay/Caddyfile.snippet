@@ -22,7 +22,7 @@ join.demuregram.org {
 		header Cache-Control "public, max-age=3600"
 	}
 
-	@join_studio path /creators /creators/* /videos /videos/* /legal /legal/* /join-terms /api/creators/* /studio-assets/*
+	@join_studio path /creators /creators/* /videos /videos/* /legal /legal/* /join-terms /settings/display /api/creators/* /studio-assets/*
 	handle @join_studio {
 		reverse_proxy 127.0.0.1:3032 {
 			header_up Host {host}

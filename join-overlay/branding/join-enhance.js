@@ -19,6 +19,34 @@
   const SITE_TM = 'JoIn™';
   const LOCAL_HANDLE_RE = /@([A-Za-z0-9_.-]+)@join\.demuregram\.org\b/gi;
 
+  function getSavedTheme() {
+    try {
+      const ls = window.localStorage.getItem('join-theme');
+      if (ls === 'light' || ls === 'dark') return ls;
+    } catch {}
+    try {
+      const m = document.cookie.match(/(?:^|;\s*)join_theme=(light|dark)\b/);
+      if (m) return m[1];
+    } catch {}
+    return '';
+  }
+
+  function applySavedTheme(explicit) {
+    const theme = explicit || getSavedTheme();
+    const html = document.documentElement;
+    if (!html) return;
+    if (theme === 'light' || theme === 'dark') {
+      html.setAttribute('data-color-scheme', theme);
+      html.setAttribute('data-theme', theme);
+      if (explicit) {
+        try { window.localStorage.setItem('join-theme', theme); } catch {}
+        try { document.cookie = `join_theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`; } catch {}
+      }
+    }
+    html.setAttribute('data-theme-color', 'blue');
+  }
+  applySavedTheme();
+
   function cleanLocalHandles(str) {
     if (!str || !/@join\.demuregram\.org/i.test(str)) return str;
     return str.replace(LOCAL_HANDLE_RE, '@$1');
@@ -35,14 +63,20 @@
     '<path d="M12 2.5l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16l-5.2 2.7 1-5.9-4.3-4.1 5.9-.9z"></path>' +
     '</svg>';
 
+  const DISPLAY_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="4"></circle>' +
+    '<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>' +
+    '</svg>';
+
   function ensureFavicon() {
     const head = document.head;
     if (!head) return;
-    if (!head.querySelector('link[rel="icon"][href^="/favicon.svg"]')) {
+    if (!head.querySelector('link[rel="icon"][href^="/favicon.svg?v=4"]')) {
       const svg = document.createElement('link');
       svg.rel = 'icon';
       svg.type = 'image/svg+xml';
-      svg.href = '/favicon.svg?v=3';
+      svg.href = '/favicon.svg?v=4';
       head.appendChild(svg);
     }
     let nextTitle = document.title;
@@ -112,11 +146,12 @@
       if (svg.dataset.joinReplaced) return;
       svg.dataset.joinReplaced = '1';
       const img = document.createElement('img');
-      img.src = '/logo-symbol-wordmark.svg?v=3';
+      img.src = '/logo-symbol-wordmark.svg?v=4';
       img.alt = SITE_TM;
       img.className = 'join-auth-wordmark';
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        img.src = '/logo-symbol-wordmark-dark.svg?v=3';
+      const scheme = document.documentElement.getAttribute('data-color-scheme');
+      if (scheme === 'dark' || (scheme !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        img.src = '/logo-symbol-wordmark-dark.svg?v=4';
       }
       svg.replaceWith(img);
     });
@@ -135,7 +170,7 @@
     document.querySelectorAll('img[alt="Mastodon"], img[alt*="mastodon" i]').forEach((img) => {
       img.setAttribute('alt', SITE_NAME);
       if ((img.getAttribute('src') || '').includes('logo')) {
-        img.setAttribute('src', '/favicon.svg?v=3');
+        img.setAttribute('src', '/favicon.svg?v=4');
       }
     });
 
@@ -151,6 +186,7 @@
             ul.innerHTML = [
               '<li><a href="/videos">Videos</a></li>',
               '<li><a href="/creators">Creators</a></li>',
+              '<li><a href="/settings/display">Display</a></li>',
               '<li><a href="/legal">Terms &amp; Legal</a></li>',
               '<li><a href="https://github.com/demuregramusa/JoIn" target="_blank" rel="noopener">Source</a></li>',
             ].join('');
@@ -348,22 +384,96 @@
 
       const videosItem = buildMenuItem('/videos', VIDEO_SVG, 'Videos', '');
       const studioItem = buildMenuItem('/creators', STUDIO_SVG, 'Creators', '');
+      const displayItem = buildMenuItem('/settings/display', DISPLAY_SVG, 'Display', '');
 
       if (signOutItem && target === menu) {
         menu.insertBefore(videosItem, signOutItem);
         menu.insertBefore(studioItem, signOutItem);
+        menu.insertBefore(displayItem, signOutItem);
         menu.insertBefore(divider, signOutItem);
       } else if (signOutItem && target && target.parentElement === menu) {
         menu.insertBefore(videosItem, target);
         menu.insertBefore(studioItem, target);
+        menu.insertBefore(displayItem, target);
         menu.insertBefore(divider, target);
       } else {
         menu.appendChild(divider);
         menu.appendChild(videosItem);
         menu.appendChild(studioItem);
+        menu.appendChild(displayItem);
       }
       menu.dataset.joinMenuInjected = '1';
     });
+  }
+
+  function isLightModeActive() {
+    const saved = getSavedTheme();
+    if (saved === 'light') return true;
+    if (saved === 'dark') return false;
+    const attr = document.documentElement.getAttribute('data-color-scheme');
+    if (attr === 'light') return true;
+    if (attr === 'dark') return false;
+    return !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+
+  function injectAppearanceDisplayToggle() {
+    if (!window.location.pathname.startsWith('/settings/preferences/appearance')) return;
+    if (document.getElementById('join-appearance-display-card')) return;
+    const form = document.querySelector('#edit_user, form[action*="/settings/preferences/appearance"]');
+    if (!form || !form.parentElement) return;
+
+    const card = document.createElement('section');
+    card.id = 'join-appearance-display-card';
+    card.className = 'join-appearance-card';
+    card.setAttribute('aria-label', 'Display settings');
+
+    const title = document.createElement('h2');
+    title.className = 'join-appearance-title';
+    title.textContent = 'Display';
+
+    const sub = document.createElement('p');
+    sub.className = 'join-appearance-sub';
+
+    const row = document.createElement('div');
+    row.className = 'join-appearance-row';
+
+    const label = document.createElement('span');
+    label.className = 'join-appearance-label';
+    label.textContent = 'Light mode';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'join-appearance-light-toggle';
+    btn.className = 'join-x-switch';
+    btn.setAttribute('role', 'switch');
+    btn.setAttribute('aria-label', 'Toggle Light mode');
+    const thumb = document.createElement('span');
+    thumb.className = 'join-x-switch-thumb';
+    thumb.setAttribute('aria-hidden', 'true');
+    btn.appendChild(thumb);
+
+    const sync = (isLight) => {
+      btn.setAttribute('aria-checked', isLight ? 'true' : 'false');
+      btn.classList.toggle('is-on', isLight);
+      sub.textContent = isLight
+        ? 'Light mode is on (Default #FFFFFF background). Turn off for Lights out (#000000).'
+        : 'Lights out is on (#000000 background). Turn on for Light mode (Default #FFFFFF).';
+    };
+
+    sync(isLightModeActive());
+
+    btn.addEventListener('click', () => {
+      const nextTheme = isLightModeActive() ? 'dark' : 'light';
+      applySavedTheme(nextTheme);
+      sync(nextTheme === 'light');
+    });
+
+    row.appendChild(label);
+    row.appendChild(btn);
+    card.appendChild(title);
+    card.appendChild(sub);
+    card.appendChild(row);
+    form.parentElement.insertBefore(card, form);
   }
 
   function injectProfileSubscribeBtn() {
@@ -388,6 +498,7 @@
     injectCreatorNav();
     injectMobileBottomTab();
     injectAccountMenuItems();
+    injectAppearanceDisplayToggle();
     injectProfileSubscribeBtn();
   }
 

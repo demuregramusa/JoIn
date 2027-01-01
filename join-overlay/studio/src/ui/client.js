@@ -407,35 +407,72 @@
     });
   }
 
-  // Light / Dark theme toggle (persisted cleanly without inline script)
-  const themeBtn = document.querySelector('[data-theme-toggle]');
-  const themeLabel = document.querySelector('[data-theme-label]');
+  // Display / Light mode toggle (X-style Settings > Accessibility, display, and languages > Display)
+  // Synced across Studio & main JoIn shell via localStorage('join-theme') + join_theme cookie.
   const mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function readCookieTheme() {
+    try {
+      const m = document.cookie.match(/(?:^|;\s*)join_theme=(light|dark)\b/);
+      return m ? m[1] : '';
+    } catch {
+      return '';
+    }
+  }
+  function persistTheme(theme) {
+    try { window.localStorage.setItem('join-theme', theme); } catch {}
+    try { document.cookie = `join_theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`; } catch {}
+  }
   function currentTheme() {
     const attr = document.documentElement.dataset.theme;
     if (attr === 'light' || attr === 'dark') return attr;
     return mql && mql.matches ? 'dark' : 'light';
   }
-  function syncThemeLabel() {
-    if (!themeLabel) return;
-    themeLabel.textContent = currentTheme() === 'dark' ? 'Light mode' : 'Dark mode';
-  }
-  try {
-    const saved = window.localStorage.getItem('join-theme');
-    if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
-  } catch {}
-  syncThemeLabel();
-  if (mql && typeof mql.addEventListener === 'function') {
-    mql.addEventListener('change', syncThemeLabel);
-  }
-  if (themeBtn) {
-    themeBtn.addEventListener('click', () => {
-      const next = currentTheme() === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = next;
-      try { window.localStorage.setItem('join-theme', next); } catch {}
-      syncThemeLabel();
+  function syncThemeControls() {
+    const theme = currentTheme();
+    const isLight = theme === 'light';
+    document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+      if (btn.getAttribute('role') === 'switch') {
+        btn.setAttribute('aria-checked', String(isLight));
+      }
+      btn.classList.toggle('is-on', isLight);
+    });
+    document.querySelectorAll('[data-theme-label]').forEach((lbl) => {
+      lbl.textContent = isLight ? 'Light mode is on' : 'Lights out is on';
+    });
+    document.querySelectorAll('[data-theme-choice]').forEach((card) => {
+      const active = card.dataset.themeChoice === theme;
+      card.classList.toggle('active', active);
+      card.setAttribute('aria-checked', String(active));
     });
   }
+  function applyTheme(next) {
+    if (next !== 'light' && next !== 'dark') return;
+    document.documentElement.dataset.theme = next;
+    document.documentElement.dataset.colorScheme = next;
+    persistTheme(next);
+    syncThemeControls();
+  }
+  try {
+    const saved = window.localStorage.getItem('join-theme') || readCookieTheme();
+    if (saved === 'light' || saved === 'dark') {
+      document.documentElement.dataset.theme = saved;
+      document.documentElement.dataset.colorScheme = saved;
+    }
+  } catch {}
+  syncThemeControls();
+  if (mql && typeof mql.addEventListener === 'function') {
+    mql.addEventListener('change', syncThemeControls);
+  }
+  document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyTheme(currentTheme() === 'light' ? 'dark' : 'light');
+    });
+  });
+  document.querySelectorAll('[data-theme-choice]').forEach((card) => {
+    card.addEventListener('click', () => {
+      applyTheme(card.dataset.themeChoice);
+    });
+  });
 
   // X-style Compose Post modal open, live counter & clean /publish handoff
   const composeDlg = document.getElementById('join-compose-modal');

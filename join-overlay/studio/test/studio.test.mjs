@@ -17,6 +17,7 @@ import { extForImageMime, extForVideoMime, resolveSafeStoragePath, streamFileWit
 import {
   renderCreatorDashboard,
   renderCreatorLoginPage,
+  renderDisplaySettingsPage,
   renderLegalPage,
   renderStorefrontPage,
   renderVideosPage,
@@ -297,13 +298,15 @@ test('renderCreatorLoginPage displays clear notice when OAuth is canceled or err
   assert.equal(/\sstyle="/i.test(canceled + errored), false);
 });
 
-test('Creators removes cluttered pills, fixes logged-out CTA, uses X Light/Lights Out canvas with solid JoIn brand accent', async () => {
+test('Light mode toggle lives in Display Settings (not sidebar) and entire app uses solid official X 2027 colors', async () => {
   const { fileURLToPath } = await import('node:url');
   const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const brandDir = path.resolve(testDir, '..', '..', 'join-mastodon', 'branding');
   const studioCss = fs.readFileSync(path.resolve(testDir, '..', 'src', 'ui', 'styles.css'), 'utf8');
   const clientJs = fs.readFileSync(path.resolve(testDir, '..', 'src', 'ui', 'client.js'), 'utf8');
-  const enhanceCss = fs.readFileSync(path.resolve(testDir, '..', '..', 'join-mastodon', 'branding', 'join-enhance.css'), 'utf8');
-  const enhanceJs = fs.readFileSync(path.resolve(testDir, '..', '..', 'join-mastodon', 'branding', 'join-enhance.js'), 'utf8');
+  const enhanceCss = fs.readFileSync(path.resolve(brandDir, 'join-enhance.css'), 'utf8');
+  const enhanceJs = fs.readFileSync(path.resolve(brandDir, 'join-enhance.js'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.resolve(brandDir, 'manifest.json'), 'utf8'));
 
   const cfg = getConfig({ LOCAL_DOMAIN: 'join.demuregram.org' });
   const readiness = getReadiness(cfg);
@@ -325,6 +328,11 @@ test('Creators removes cluttered pills, fixes logged-out CTA, uses X Light/Light
   assert.equal(/>Setup</i.test(loggedOutHtml), false);
   assert.equal(/'Earn'/.test(enhanceJs), false, 'join-enhance.js must not inject Earn badge');
 
+  // Light mode toggle MUST NOT sit in the left sidebar / layout shell anymore
+  assert.equal(/data-theme-toggle/.test(loggedOutHtml), false, 'Theme toggle must be moved out of the sidebar');
+  assert.equal(/id="join-theme-toggle"/.test(loggedOutHtml), false, 'Theme toggle ID must not be in layout sidebar');
+  assert.match(loggedOutHtml, /href="\/settings\/display"/, 'Sidebar and links must route to /settings/display');
+
   // Honest status dot + text (never claims live when Stripe unconfigured)
   assert.match(loggedOutHtml, /Billing activation pending/);
   assert.equal(/href="\/api\/creators\/auth\/login\?next=%2Fcreators%3Ftab%3Dsettings"/.test(loggedOutHtml), true, 'Logged-out right-rail CTA must route through OAuth login');
@@ -341,31 +349,86 @@ test('Creators removes cluttered pills, fixes logged-out CTA, uses X Light/Light
   assert.match(loggedInHtml, /Payouts &amp; billing active/);
   assert.match(loggedInHtml, /href="\/creators\?tab=wallet">Open wallet/);
 
-  // Theme toggle hook, pure X Light/Dark surfaces, X 3-column widths, and solid JoIn trademark accent (#5250e6 / #5b59f5)
-  assert.match(loggedOutHtml, /data-theme-toggle/);
+  // Dedicated X-style Display settings page (/settings/display)
+  const displayHtml = renderLayout({
+    title: 'Display',
+    activeNav: 'settings',
+    session: null,
+    cfg,
+    readiness,
+    bodyHtml: renderDisplaySettingsPage({ cfg, session: null }),
+  });
+  for (const label of ['Settings and privacy', 'Accessibility, display, and languages', 'Display', 'role="switch"', 'data-theme-toggle', 'Default', 'Lights out']) {
+    assert.ok(displayHtml.includes(label), `Display page must include ${label}`);
+  }
+  assert.equal(/\sstyle="/i.test(displayHtml), false, 'Display page must not contain inline style attributes');
+  assert.equal(/mastodon/i.test(displayHtml), false);
+
+  // Embedded Display settings section inside Creators Settings tab
+  const settingsTabHtml = renderCreatorDashboard({
+    cfg,
+    readiness,
+    profile: { account_id: '1', username: 'alice', bio: 'Creator', monetization_enabled: true },
+    earnings: { grossCents: 0, feeCents: 0, netCents: 0, withdrawnCents: 0, availableCents: 0, subGrossCents: 0, ppvGrossCents: 0, ppvCount: 0, tipGrossCents: 0, tipCount: 0, activeSubscribers: 0, activeMrrNetCents: 0, totalViews: 0, videoCount: 0, ppvByVideo: {} },
+    analytics: { totalGrossCents: 0, streams: [], draftCount: 0, scheduledCount: 0, publishedCount: 0, topVideos: [] },
+    eligibility: [],
+    videos: [],
+    subscribers: [],
+    ledger: [],
+    payouts: [],
+    activeTab: 'settings',
+  });
+  assert.match(settingsTabHtml, /id="display"/);
+  assert.match(settingsTabHtml, /role="switch"/);
+  assert.match(settingsTabHtml, /data-theme-toggle/);
+  assert.match(settingsTabHtml, /Lights out/);
+
+  // Cross-app theme sync & Mastodon /settings/preferences/appearance switch
   assert.match(clientJs, /data-theme-toggle/);
+  assert.match(clientJs, /join_theme=/);
   assert.match(clientJs, /join-compose-modal/);
+  assert.match(enhanceJs, /function applySavedTheme/);
+  assert.match(enhanceJs, /function injectAppearanceDisplayToggle/);
+  assert.match(enhanceJs, /\/settings\/display/);
+
+  // Official solid X 2027 palette in Studio CSS
   assert.match(studioCss, /grid-template-columns:\s*275px minmax\(0, 600px\) 350px;/);
   assert.match(studioCss, /--bg-page:\s*#ffffff;/i);
   assert.match(studioCss, /--bg-page:\s*#000000;/i);
-  assert.match(studioCss, /--brand:\s*#5250e6;/i);
-  assert.match(studioCss, /--brand:\s*#5b59f5;/i);
+  assert.match(studioCss, /--bg-card-subtle:\s*#16181c;/i);
+  assert.match(studioCss, /--brand:\s*#1d9bf0;/i);
+  assert.match(studioCss, /--brand-hover:\s*#1a8cd8;/i);
   assert.match(studioCss, /--border:\s*#eff3f4;/i);
   assert.match(studioCss, /--border:\s*#2f3336;/i);
+  assert.match(studioCss, /\.x-switch\s*\{/);
   assert.match(studioCss, /\.btn-brand\s*\{/);
   assert.match(studioCss, /dialog\.modal-compose\s*\{/);
-  assert.equal(/#1d9bf0|29,\s*155,\s*240/i.test(studioCss), false, 'styles.css must use solid JoIn trademark accent, not X blue');
-  assert.equal(/#6364ff|#563acc|#4338ca|#2c2463|#0f1020|#f9f7fc|#181b2a/i.test(studioCss), false, 'styles.css must not contain legacy purple/lavender wash colors');
+  assert.equal(/#5250e6|#5b59f5|#9a99ff|#6364ff|#563acc|#4338ca|#2c2463|#0f1020|#f9f7fc|#181b2a/i.test(studioCss), false, 'styles.css must not contain legacy blurple/indigo/lavender colors');
 
-  // Entire Mastodon shell overrides to X Light & Lights Out Dark + solid JoIn brand accent
+  // Entire Mastodon shell overrides light, auto, dark, and [data-theme-color] to solid official X 2027 colors
   assert.match(enhanceCss, /html\[data-color-scheme="light"\]/);
+  assert.match(enhanceCss, /html\[data-color-scheme="auto"\]/);
   assert.match(enhanceCss, /html\[data-color-scheme="dark"\]/);
+  assert.match(enhanceCss, /html\[data-theme-color\]/);
   assert.match(enhanceCss, /--base-color-bg:\s*#ffffff;/i);
   assert.match(enhanceCss, /--base-color-bg:\s*#000000;/i);
-  assert.match(enhanceCss, /--color-border-brand:\s*#5250e6;/i);
-  assert.match(enhanceCss, /--color-border-brand:\s*#5b59f5;/i);
-  assert.equal(/#1d9bf0|29,\s*155,\s*240/i.test(enhanceCss), false, 'join-enhance.css must use solid JoIn trademark accent, not X blue');
-  assert.equal(/#6364ff|#563acc|#4338ca|#0f1020|#ececfe/i.test(enhanceCss), false, 'join-enhance.css must not contain legacy purple colors');
+  assert.match(enhanceCss, /--color-bg-secondary:\s*#16181c;/i);
+  assert.match(enhanceCss, /--color-bg-brand-base:\s*#1d9bf0;/i);
+  assert.match(enhanceCss, /--color-bg-brand-base-hover:\s*#1a8cd8;/i);
+  assert.match(enhanceCss, /--color-border-brand:\s*#1d9bf0;/i);
+  assert.match(enhanceCss, /--color-text-favourite-highlight:\s*#f91880;/i);
+  assert.match(enhanceCss, /--color-bg-success-base:\s*#00ba7c;/i);
+  assert.match(enhanceCss, /--color-bg-warning-base:\s*#ffd400;/i);
+  assert.match(enhanceCss, /--color-bg-error-base:\s*#f4212e;/i);
+  assert.match(enhanceCss, /\.join-x-switch\s*\{/);
+  assert.equal(/#5250e6|#5b59f5|#9a99ff|#6364ff|#563acc|#4338ca|#0f1020|#ececfe|#181820|#606378/i.test(enhanceCss), false, 'join-enhance.css must not contain legacy purple/indigo/off-brand colors');
+
+  // Manifest & brand SVGs contain zero purple/indigo gradients
+  assert.equal(manifest.theme_color, '#000000');
+  for (const name of fs.readdirSync(brandDir).filter((f) => f.endsWith('.svg'))) {
+    const svg = fs.readFileSync(path.join(brandDir, name), 'utf8');
+    assert.equal(/6364ff|a855f7|4338ca|0d0e1b|1f1a40|0f1020|ececfe|22194d|221d52|38bdf8|linearGradient|radialGradient/i.test(svg), false, `${name} must use crisp solid X 2027 colors with zero purple gradients`);
+  }
 });
 
 test('local handles render cleanly as @username without @join.demuregram.org across Studio, DOM scrubber, and Mastodon patcher', async () => {
@@ -526,21 +589,23 @@ test('Add cover photo modal, cropper, ImageAltModal, and Edit Profile Done butto
   assert.match(enhanceCss, /_feat_account_edit__avatar[\s\S]*?z-index:\s*2;[\s\S]*?margin-top:\s*-42px;/);
   assert.match(enhanceCss, /_feat_account_edit__imageButton[\s\S]*?z-index:\s*3;/);
 
-  // Real patcher run upgrades existing ?v=7 layout links to ?v=8
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'join-v8-layout-'));
-  const tmpBrand = fs.mkdtempSync(path.join(os.tmpdir(), 'join-v8-brand-'));
+  // Real patcher run upgrades existing ?v=8 layout links to ?v=9 and favicon to ?v=4
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'join-v9-layout-'));
+  const tmpBrand = fs.mkdtempSync(path.join(os.tmpdir(), 'join-v9-brand-'));
   try {
     const layoutsDir = path.join(tmpRoot, 'app', 'views', 'layouts');
     fs.mkdirSync(layoutsDir, { recursive: true });
     fs.writeFileSync(
       path.join(layoutsDir, 'application.html.haml'),
-      "%html\n  %head\n    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=7' }\n    %script{ src: '/join-enhance.js?v=7', defer: true }\n  %body\n",
+      "%html\n  %head\n    %link{ rel: 'icon', href: '/favicon.svg?v=3', type: 'image/svg+xml' }\n    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=8' }\n    %script{ src: '/join-enhance.js?v=8', defer: true }\n  %body\n",
     );
     execFileSync('python3', [patchPy, tmpBrand, tmpRoot], { stdio: 'pipe' });
     const out = fs.readFileSync(path.join(layoutsDir, 'application.html.haml'), 'utf8');
-    assert.match(out, /\/join-enhance\.css\?v=8/);
-    assert.match(out, /\/join-enhance\.js\?v=8/);
-    assert.equal(out.includes('?v=7'), false);
+    assert.match(out, /\/join-enhance\.css\?v=9/);
+    assert.match(out, /\/join-enhance\.js\?v=9/);
+    assert.match(out, /\/favicon\.svg\?v=4/);
+    assert.equal(out.includes('?v=8'), false);
+    assert.equal(out.includes('?v=3'), false);
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
     fs.rmSync(tmpBrand, { recursive: true, force: true });
