@@ -15,6 +15,7 @@ const ICONS = {
   videos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"/><path d="M10 9.2l5.2 2.8L10 14.8z" fill="currentColor" stroke="none"/></svg>',
   creators: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16l-5.2 2.7 1-5.9-4.3-4.1 5.9-.9z"/></svg>',
   profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   legal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
   post: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
 };
@@ -29,7 +30,7 @@ export function renderLayout({
   description = 'JoIn™ — Connect, share, create, and earn. Operated by Demure Platforms Inc.',
 }) {
   const stripeLive = Boolean(readiness?.stripeConfigured);
-  const loginNext = activeNav === 'videos' ? '/videos' : '/creators';
+  const loginNext = activeNav === 'videos' ? '/videos' : activeNav === 'settings' ? '/settings/display' : '/creators';
 
   const accountFooter = session
     ? `
@@ -61,6 +62,7 @@ export function renderLayout({
         <a href="/creators?tab=queue">View scheduled Queue</a>
         <a href="/creators?tab=analytics">Open Analytics</a>
         <a href="/creators?tab=wallet">Payout Wallet &amp; Statements</a>
+        <a href="/settings/display">Display &amp; Light mode</a>
         <a href="/creators/u/${encodeURIComponent(session.username)}">My Storefront</a>
         <a href="/api/creators/earnings/export.csv">Export Statements CSV</a>
       </div>
@@ -69,19 +71,20 @@ export function renderLayout({
       <div class="rail-links">
         <a href="/videos">Browse creator videos</a>
         <a href="/api/creators/auth/login?next=/creators">Open Creators Hub</a>
+        <a href="/settings/display">Display &amp; Light mode</a>
         <a href="/auth/sign_up">Join ${esc(cfg.brandTm)}</a>
         <a href="/legal">Monetization terms</a>
       </div>
     `;
 
-  const composeAvatar = session?.avatar_url || '/favicon.svg?v=3';
+  const composeAvatar = session?.avatar_url || '/favicon.svg?v=4';
 
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>${esc(title)} - ${esc(cfg.brandName)}</title>
@@ -91,21 +94,21 @@ export function renderLayout({
   <meta property="og:site_name" content="${esc(cfg.brandTm)}" />
   <meta property="og:title" content="${esc(title)} - ${esc(cfg.brandTm)}" />
   <meta property="og:description" content="${esc(description)}" />
-  <meta property="og:image" content="${esc(cfg.baseUrl)}/og-image.png" />
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=3" />
-  <link rel="shortcut icon" href="/favicon.ico?v=3" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
+  <meta property="og:image" content="${esc(cfg.baseUrl)}/og-image.png?v=4" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=4" />
+  <link rel="shortcut icon" href="/favicon.ico?v=4" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/studio-assets/styles.css?v=5" />
-  <script src="/studio-assets/client.js?v=4" defer></script>
+  <link rel="stylesheet" href="/studio-assets/styles.css?v=6" />
+  <script src="/studio-assets/client.js?v=5" defer></script>
 </head>
 <body>
   <div class="x-shell">
     <aside class="x-left-rail" aria-label="Primary navigation">
       <div class="x-left-inner">
         <a class="brand-lockup" href="/">
-          <img src="/favicon.svg?v=3" alt="${esc(cfg.brandName)}" />
+          <img src="/favicon.svg?v=4" alt="${esc(cfg.brandName)}" />
           <div class="brand-text">
             <div class="brand-title">${esc(cfg.brandTm)}</div>
             <div class="brand-sub">${esc(cfg.companyName)}</div>
@@ -120,16 +123,13 @@ export function renderLayout({
           <a href="/videos" class="${activeNav === 'videos' ? 'active' : ''}">${ICONS.videos}<span>Videos</span></a>
           <a href="/creators" class="${activeNav === 'creators' ? 'active' : ''}">${ICONS.creators}<span>Creators</span></a>
           ${session ? `<a href="/@${encodeURIComponent(session.username)}">${ICONS.profile}<span>Profile</span></a>` : ''}
+          <a href="/settings/display" class="${activeNav === 'settings' ? 'active' : ''}">${ICONS.settings}<span>Settings</span></a>
           <a href="/legal" class="${activeNav === 'legal' ? 'active' : ''}">${ICONS.legal}<span>Legal</span></a>
         </nav>
 
         <button type="button" class="btn btn-brand btn-post-cta" data-open-compose>Post</button>
 
         <div class="x-left-bottom">
-          <button type="button" class="theme-toggle" id="join-theme-toggle" data-theme-toggle aria-label="Switch color theme">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-            <span data-theme-label>Switch theme</span>
-          </button>
           ${accountFooter}
         </div>
       </div>
@@ -179,6 +179,7 @@ export function renderLayout({
       <footer class="rail-footer">
         <div class="rail-footer-links">
           <a href="/about">About</a>
+          <a href="/settings/display">Display</a>
           <a href="/privacy-policy">Privacy</a>
           <a href="/legal">Terms</a>
           <a href="/legal#open-source">License</a>

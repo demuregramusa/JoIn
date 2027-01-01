@@ -94,7 +94,7 @@ export function renderVideosPage({ videos, filter, query, session }) {
       ${videos.length === 0
         ? `
           <div class="empty-state">
-            <img src="/favicon.svg?v=3" alt="JoIn" class="empty-brand-mark" />
+            <img src="/favicon.svg?v=4" alt="JoIn" class="empty-brand-mark" />
             <h3>No videos published yet</h3>
             <p>Upload free previews, subscriber-only exclusives, or pay-per-view videos in Creators and keep 90% of verified revenue.</p>
             <a class="btn btn-brand" href="/creators">${session ? 'Upload to Vault' : 'Open Creators'}</a>
@@ -125,7 +125,7 @@ export function renderCreatorLoginPage({ cfg, readiness, authNotice = '' }) {
     <div class="col-body">
       ${noticeBanner}
       <div class="empty-state">
-        <img src="/favicon.svg?v=3" alt="${esc(cfg.brandTm)}" class="empty-brand-mark" />
+        <img src="/favicon.svg?v=4" alt="${esc(cfg.brandTm)}" class="empty-brand-mark" />
         <h3>Monetize your audience on ${esc(cfg.brandTm)}</h3>
         <p>Manage everything in one place: Original Content Rewards eligibility, monthly Subscriptions, Pay-Per-View Vault, scheduled Queue, Analytics, and your Creator Payout Wallet. Creators keep <strong>${esc(cfg.creatorSharePercent)}%</strong>.</p>
         ${readiness.oauthConfigured
@@ -544,6 +544,10 @@ export function renderCreatorDashboard({
             <button type="submit" class="btn btn-primary">Save Settings</button>
           </form>
         </div>
+
+        <div id="display">
+          ${renderDisplaySettingsCard({ cfg })}
+        </div>
       </section>
     </div>
 
@@ -733,6 +737,74 @@ export function renderLegalPage({ cfg }) {
         <p>Underlying decentralized social protocol software is made available in source form in accordance with applicable open-source licensing terms (AGPLv3).</p>
         <p><a href="https://github.com/demuregramusa/JoIn" target="_blank" rel="noopener">View Platform Source Repository →</a></p>
       </div>
+    </div>
+  `;
+}
+
+export function renderDisplaySettingsCard({ cfg }) {
+  return `
+    <div class="panel display-panel">
+      <div class="display-breadcrumb">Settings and privacy &rsaquo; Accessibility, display, and languages &rsaquo; Display</div>
+      <h2>Display</h2>
+      <p class="panel-sub">Manage your background appearance across ${esc(cfg.brandTm)}. Changes apply immediately on this device.</p>
+
+      <div class="display-preview" aria-label="Theme preview">
+        <img class="display-preview-avatar" src="/favicon.svg?v=4" alt="${esc(cfg.brandName)}" />
+        <div class="display-preview-body">
+          <div class="display-preview-head">
+            <strong>${esc(cfg.brandTm)}</strong>
+            <svg class="display-verified-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 12.5l2.3 2.3 4.7-5.1" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span class="display-preview-meta">@join &middot; 1m</span>
+          </div>
+          <p class="display-preview-text">At the heart of ${esc(cfg.brandTm)} are crisp conversations, creators, and real-time video — styled in solid high-contrast colors.</p>
+          <div class="display-preview-links">
+            <span class="display-link-sample">@join</span>
+            <span class="display-link-sample">#Creators</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="display-switch-row">
+        <div>
+          <div class="display-switch-title">Light mode</div>
+          <div class="display-switch-sub" data-theme-label>Light mode is on</div>
+        </div>
+        <button type="button" role="switch" aria-checked="true" aria-label="Toggle Light mode" class="x-switch is-on" id="join-theme-toggle" data-theme-toggle>
+          <span class="x-switch-thumb" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div class="display-section-label">Background</div>
+      <div class="display-bg-grid" role="radiogroup" aria-label="Background theme">
+        <button type="button" role="radio" aria-checked="true" class="display-bg-option display-bg-light" data-theme-choice="light">
+          <span class="display-bg-radio" aria-hidden="true"></span>
+          <span>Default</span>
+        </button>
+        <button type="button" role="radio" aria-checked="false" class="display-bg-option display-bg-dark" data-theme-choice="dark">
+          <span class="display-bg-radio" aria-hidden="true"></span>
+          <span>Lights out</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+export function renderDisplaySettingsPage({ cfg, session }) {
+  return `
+    <header class="col-header">
+      <div class="col-header-row">
+        <div>
+          <h1>Display</h1>
+          <div class="col-subtitle">Settings and privacy &rsaquo; Accessibility, display, and languages</div>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="${session ? '/creators?tab=settings' : '/explore'}">Back</a>
+      </div>
+    </header>
+    <div class="col-body">
+      ${renderDisplaySettingsCard({ cfg })}
+      ${session
+        ? `<div class="panel"><h2>More account preferences</h2><p class="panel-sub">Manage language, time zone, accessibility, and profile display on your main account settings page.</p><a class="btn btn-primary btn-sm" href="/settings/preferences/appearance">Open account appearance settings</a></div>`
+        : `<div class="panel"><h2>Sync across devices</h2><p class="panel-sub">Sign in to manage your profile, creator monetization, and account preferences.</p><a class="btn btn-primary btn-sm" href="/api/creators/auth/login?next=%2Fcreators%3Ftab%3Dsettings">Sign in with ${esc(cfg.brandTm)}</a></div>`}
     </div>
   `;
 }

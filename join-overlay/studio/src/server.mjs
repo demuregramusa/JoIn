@@ -51,6 +51,7 @@ import { renderLayout } from './ui/layout.mjs';
 import {
   renderCreatorDashboard,
   renderCreatorLoginPage,
+  renderDisplaySettingsPage,
   renderLegalPage,
   renderStorefrontPage,
   renderVideosPage,
@@ -150,7 +151,7 @@ app.get('/api/creators/auth/callback', async (req, res) => {
           <header class="col-header"><div class="col-header-row"><h1>Creators</h1></div></header>
           <div class="col-body">
             <div class="empty-state">
-              <img src="/favicon.svg?v=3" alt="${escHtml(cfg.brandTm)}" class="empty-brand-mark" />
+              <img src="/favicon.svg?v=4" alt="${escHtml(cfg.brandTm)}" class="empty-brand-mark" />
               <h3>${escHtml(heading)}</h3>
               <p>${escHtml(message)}</p>
               <a class="btn btn-primary" href="/api/creators/auth/login?next=/creators">Try Signing In Again</a>
@@ -886,6 +887,12 @@ app.get('/creators/u/:username', async (req, res) => {
     notice: String(req.query.checkout || (req.query.unlocked ? 'unlocked' : '')),
   });
   return res.send(renderLayout({ title: `${creator.display_name || creator.username} (@${creator.username})`, activeNav: 'creators', session, cfg, readiness, bodyHtml }));
+});
+
+app.get('/settings/display', async (req, res) => {
+  const session = await getSession(pool, req);
+  const readiness = getReadiness(cfg);
+  res.send(renderLayout({ title: 'Display Settings', activeNav: 'settings', session, cfg, readiness, bodyHtml: renderDisplaySettingsPage({ cfg, session }) }));
 });
 
 app.get(['/legal', '/join-terms'], async (req, res) => {
