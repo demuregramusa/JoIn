@@ -1,0 +1,144 @@
+/* JoIn™ native visual polish & white-label guard — matches Mastodon v5.0.4 theme tokens */
+
+:root {
+  --join-accent: #6364ff;
+  --join-accent-hover: #563acc;
+  --join-obsidian: #0f1020;
+  --join-soft: #ececfe;
+}
+
+/* Hide any leftover upstream Mastodon attribution lockup */
+a[href*="joinmastodon.org"] {
+  pointer-events: auto;
+}
+
+.join-nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.join-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 9999px;
+  color: var(--color-text-primary, #181820);
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.join-nav-link:hover {
+  background-color: var(--color-bg-highlight, rgba(99, 100, 255, 0.08));
+  color: var(--join-accent);
+  text-decoration: none;
+}
+
+.join-nav-link svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.join-nav-badge {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--join-soft);
+  color: var(--join-accent);
+}
+
+.join-brand-sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary, #606378);
+  display: block;
+  margin-top: 1px;
+}
+
+.join-footer-legal {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-primary, rgba(0, 0, 0, 0.08));
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-secondary, #606378);
+}
+
+.join-footer-legal a {
+  color: var(--color-text-secondary, #606378);
+  text-decoration: none;
+  margin-right: 10px;
+}
+
+.join-footer-legal a:hover {
+  color: var(--join-accent);
+  text-decoration: underline;
+}
+
+.join-profile-monetize-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  margin-left: 8px;
+  border-radius: 9999px;
+  background: var(--join-accent);
+  color: #ffffff !important;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none !important;
+  white-space: nowrap;
+  transition: background-color 120ms ease;
+}
+
+.join-profile-monetize-btn:hover {
+  background: var(--join-accent-hover);
+}
+
+/* Auth page clean JoIn wordmark override */
+.logo--wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Mobile floating quick access for Videos & Creator Studio */
+@media (max-width: 630px) {
+  .join-mobile-bar {
+    position: fixed;
+    right: 12px;
+    bottom: 66px;
+    z-index: 900;
+    display: flex;
+    gap: 6px;
+  }
+  .join-mobile-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 12px;
+    border-radius: 9999px;
+    background: var(--join-obsidian);
+    color: #fff !important;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none !important;
+    box-shadow: 0 4px 14px rgba(15, 16, 32, 0.28);
+  }
+}
+
+@media (min-width: 631px) {
+  .join-mobile-bar {
+    display: none;
+  }
+}

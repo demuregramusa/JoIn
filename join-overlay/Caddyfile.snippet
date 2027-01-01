@@ -1,0 +1,41 @@
+join.demuregram.org {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	@join_brand_files path /favicon.ico /favicon.svg /favicon-16x16.png /favicon-32x32.png /favicon-48x48.png /apple-touch-icon.png /icon-192.png /icon-512.png /og-image.png /default-avatar.png /default-header.png /loading.png /oops.png /manifest.json /join-enhance.js /join-enhance.css /logo.svg /logo-symbol-icon.svg /logo-symbol-wordmark.svg /logo-symbol-wordmark-dark.svg
+	handle @join_brand_files {
+		root * /opt/join-mastodon/branding
+		file_server
+		header Cache-Control "public, max-age=3600"
+	}
+
+	@join_studio path /creators /creators/* /videos /videos/* /legal /legal/* /join-terms /api/creators/* /studio-assets/*
+	handle @join_studio {
+		reverse_proxy 127.0.0.1:3032 {
+			header_up Host {host}
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle /api/v1/streaming* {
+		reverse_proxy 127.0.0.1:3031 {
+			header_up Host {host}
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3030 {
+			header_up Host {host}
+			header_up X-Forwarded-Proto https
+			header_up X-Real-IP {remote_host}
+		}
+	}
+}

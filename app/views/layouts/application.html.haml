@@ -41,5 +41,12 @@
 
     = yield :header_tags
 
+    %link{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }
+    %link{ rel: 'shortcut icon', href: '/favicon.ico' }
+    %meta{ name: 'copyright', content: '© 2027 Demure Platforms Inc.' }
+    %meta{ name: 'author', content: 'Demure Platforms Inc.' }
+    %meta{ property: 'og:site_name', content: 'JoIn™' }
+    %link{ rel: 'stylesheet', href: '/join-enhance.css' }
+    %script{ src: '/join-enhance.js', defer: true }
   %body{ class: body_classes }
     = content_for?(:content) ? yield(:content) : yield
