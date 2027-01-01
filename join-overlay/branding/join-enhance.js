@@ -114,7 +114,7 @@
           }
           const cp = document.createElement('div');
           cp.className = 'join-footer-legal';
-          cp.textContent = `${COPYRIGHT_LINE}. All rights reserved.`;
+          cp.textContent = `${COPYRIGHT_LINE} All rights reserved.`;
           sec.appendChild(cp);
         }
       }
@@ -123,14 +123,15 @@
 
   function injectCreatorNav() {
     if (document.getElementById('join-creator-nav')) return;
-    // Locate Public Feeds link in the left sidebar (desktop)
-    const feedsLink = Array.from(document.querySelectorAll('a[href="/public"], a[href="/explore"], a[href="/about"]'))
-      .find((a) => a.closest('nav, aside, [class*="navigation"]'));
-    if (!feedsLink) return;
-    const container = feedsLink.closest('div, nav, ul') || feedsLink.parentElement;
-    if (!container || !container.parentElement) return;
+    const scope = document.querySelector('nav, aside, [class*="navigation"]') || document;
+    const navLinks = Array.from(scope.querySelectorAll('a[href="/public/local"], a[href="/public"], a[href="/explore"], a[href="/about"]'));
+    const anchor = navLinks.find((a) => /public\s*feeds/i.test(a.textContent || '')) || navLinks[navLinks.length - 1];
+    if (!anchor) return;
+    const listItem = anchor.closest('li') || anchor;
+    const parent = listItem.parentElement;
+    if (!parent) return;
 
-    const section = document.createElement('div');
+    const section = document.createElement(listItem.tagName === 'LI' ? 'li' : 'div');
     section.id = 'join-creator-nav';
     section.className = 'join-nav-section';
     section.innerHTML = `
@@ -149,11 +150,7 @@
         <span class="join-nav-badge">Earn</span>
       </a>
     `;
-    // Insert right after the nav item's block
-    const targetParent = container.tagName === 'UL' ? container.parentElement : container;
-    if (targetParent) {
-      targetParent.insertAdjacentElement('afterend', section);
-    }
+    listItem.insertAdjacentElement('afterend', section);
   }
 
   function injectMobileBar() {
