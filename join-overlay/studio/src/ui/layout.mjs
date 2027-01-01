@@ -8,32 +8,68 @@ export function esc(value) {
 }
 
 const ICONS = {
-  about: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
-  explore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14 14 7.8 16.2 10 10 16.2 7.8"/></svg>',
-  feeds: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5"/></svg>',
-  videos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"/><path d="M10 9.2l5.2 2.8L10 14.8z" fill="currentColor" stroke="none"/></svg>',
-  creators: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 2.5l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16l-5.2 2.7 1-5.9-4.3-4.1 5.9-.9z"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1z"/></svg>',
+  explore: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  notifications: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8.5-3 8.5h18S18 15 18 8"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>',
+  feeds: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.4" fill="currentColor" stroke="none"/></svg>',
+  videos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"/><path d="M10 9.2l5.2 2.8L10 14.8z" fill="currentColor" stroke="none"/></svg>',
+  creators: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16l-5.2 2.7 1-5.9-4.3-4.1 5.9-.9z"/></svg>',
+  profile: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
+  legal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
+  post: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
 };
 
-export function renderLayout({ title, activeNav, session, cfg, bodyHtml, description = 'JoIn™ — Connect, share, create, and earn. Operated by Demure Platforms Inc.' }) {
-  const userBlock = session
+export function renderLayout({
+  title,
+  activeNav,
+  session,
+  cfg,
+  readiness = null,
+  bodyHtml,
+  description = 'JoIn™ — Connect, share, create, and earn. Operated by Demure Platforms Inc.',
+}) {
+  const stripeLive = Boolean(readiness?.stripeConfigured);
+  const loginNext = activeNav === 'videos' ? '/videos' : '/creators';
+
+  const accountFooter = session
     ? `
-      <div class="user-chip">
-        <img src="${esc(session.avatar_url || '/default-avatar.png')}" alt="${esc(session.username)}" />
-        <div class="user-chip-meta">
-          <div class="user-chip-name">${esc(session.display_name || session.username)}</div>
-          <div class="user-chip-handle">@${esc(session.username)}</div>
+      <div class="account-block">
+        <div class="user-chip">
+          <img src="${esc(session.avatar_url || '/default-avatar.png')}" alt="${esc(session.username)}" />
+          <div class="user-chip-meta">
+            <div class="user-chip-name">${esc(session.display_name || session.username)}</div>
+            <div class="user-chip-handle">@${esc(session.username)}</div>
+          </div>
         </div>
-      </div>
-      <div class="side-actions">
-        <a class="btn btn-secondary btn-sm btn-block" href="/creators/u/${encodeURIComponent(session.username)}">View Storefront</a>
-        <button id="join-logout-btn" class="btn btn-ghost btn-sm btn-block" type="button">Log out</button>
+        <div class="account-actions">
+          <a class="btn btn-ghost btn-xs" href="/creators/u/${encodeURIComponent(session.username)}">Storefront</a>
+          <button id="join-logout-btn" class="btn btn-ghost btn-xs" type="button">Log out</button>
+        </div>
       </div>
     `
     : `
       <div class="side-actions">
-        <a class="btn btn-primary btn-block" href="/auth/sign_up">Create an account</a>
-        <a class="btn btn-secondary btn-block" href="/api/creators/auth/login?next=${encodeURIComponent(activeNav === 'videos' ? '/videos' : '/creators')}">Log in</a>
+        <a class="btn btn-primary btn-block" href="/auth/sign_up">Create account</a>
+        <a class="btn btn-ghost btn-block" href="/api/creators/auth/login?next=${encodeURIComponent(loginNext)}">Sign in</a>
+      </div>
+    `;
+
+  const rightRailQuick = session
+    ? `
+      <div class="rail-links">
+        <a href="/creators?tab=vault">Upload video to Vault</a>
+        <a href="/creators?tab=queue">View scheduled Queue</a>
+        <a href="/creators?tab=analytics">Open Analytics</a>
+        <a href="/creators/u/${encodeURIComponent(session.username)}">My Creator Storefront</a>
+        <a href="/api/creators/earnings/export.csv">Export Statements CSV</a>
+      </div>
+    `
+    : `
+      <div class="rail-links">
+        <a href="/videos">Browse creator videos</a>
+        <a href="/api/creators/auth/login?next=/creators">Open Creator Studio</a>
+        <a href="/auth/sign_up">Join ${esc(cfg.brandTm)}</a>
+        <a href="/legal">Monetization terms</a>
       </div>
     `;
 
@@ -55,62 +91,96 @@ export function renderLayout({ title, activeNav, session, cfg, bodyHtml, descrip
   <link rel="shortcut icon" href="/favicon.ico?v=3" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/studio-assets/styles.css?v=1" />
-  <script src="/studio-assets/client.js?v=1" defer></script>
+  <link rel="stylesheet" href="/studio-assets/styles.css?v=2" />
+  <script src="/studio-assets/client.js?v=2" defer></script>
 </head>
 <body>
-  <div class="app-shell">
-    <aside class="sidebar" aria-label="Primary navigation">
-      <a class="brand-lockup" href="/">
-        <img src="/favicon.svg?v=3" alt="${esc(cfg.brandName)}" />
-        <div>
-          <div class="brand-title">${esc(cfg.brandTm)}</div>
-          <div class="brand-sub">${esc(cfg.companyName)}</div>
+  <div class="x-shell">
+    <aside class="x-left-rail" aria-label="Primary navigation">
+      <div class="x-left-inner">
+        <a class="brand-lockup" href="/">
+          <img src="/favicon.svg?v=3" alt="${esc(cfg.brandName)}" />
+          <div class="brand-text">
+            <div class="brand-title">${esc(cfg.brandTm)}</div>
+            <div class="brand-sub">${esc(cfg.companyName)}</div>
+          </div>
+        </a>
+
+        <nav class="side-nav" aria-label="Main">
+          <a href="/home">${ICONS.home}<span>Home</span></a>
+          <a href="/explore">${ICONS.explore}<span>Explore</span></a>
+          <a href="/notifications">${ICONS.notifications}<span>Notifications</span></a>
+          <a href="/public">${ICONS.feeds}<span>Public Feeds</span></a>
+          <a href="/videos" class="${activeNav === 'videos' ? 'active' : ''}">${ICONS.videos}<span>Videos</span></a>
+          <a href="/creators" class="${activeNav === 'creators' ? 'active' : ''}">${ICONS.creators}<span>Creator Studio</span><span class="badge-earn">Earn</span></a>
+          ${session ? `<a href="/@${encodeURIComponent(session.username)}">${ICONS.profile}<span>Profile</span></a>` : ''}
+          <a href="/legal" class="${activeNav === 'legal' ? 'active' : ''}">${ICONS.legal}<span>Terms &amp; Legal</span></a>
+        </nav>
+
+        <a class="btn btn-primary btn-post-cta" href="/publish">${ICONS.post}<span>New Post</span></a>
+
+        <div class="x-left-bottom">
+          ${accountFooter}
         </div>
-      </a>
-
-      <nav class="side-nav">
-        <a href="/about">${ICONS.about}<span>About</span></a>
-        <a href="/explore">${ICONS.explore}<span>Explore</span></a>
-        <a href="/public">${ICONS.feeds}<span>Public Feeds</span></a>
-        <a href="/videos" class="${activeNav === 'videos' ? 'active' : ''}">${ICONS.videos}<span>Videos</span></a>
-        <a href="/creators" class="${activeNav === 'creators' ? 'active' : ''}">${ICONS.creators}<span>Creator Studio</span><span class="badge-earn">Earn</span></a>
-      </nav>
-
-      <div class="side-desc">
-        ${esc(cfg.brandTm)} — Connect, share, publish premium videos, and earn directly from your audience. Operated by ${esc(cfg.companyName)}
       </div>
+    </aside>
 
-      ${userBlock}
+    <main class="x-center-col">
+      ${bodyHtml}
+    </main>
 
-      <footer class="side-footer">
-        <strong>${esc(cfg.brandTm)}</strong>
-        <div class="side-footer-links">
+    <aside class="x-right-rail" aria-label="Monetization summary and links">
+      <form class="rail-search" action="/videos" method="GET">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" name="q" placeholder="Search videos &amp; creators" aria-label="Search creator videos" />
+      </form>
+
+      <section class="rail-card">
+        <div class="rail-card-head">
+          <h2>Monetization Status</h2>
+          <span class="status-pill ${stripeLive ? 'ok' : 'pending'}">${stripeLive ? 'Live' : 'Setup'}</span>
+        </div>
+        <div class="rail-stat-row">
+          <div>
+            <div class="rail-stat-val">${esc(cfg.creatorSharePercent)}%</div>
+            <div class="rail-stat-lbl">Creator share</div>
+          </div>
+          <div>
+            <div class="rail-stat-val">${esc(cfg.platformFeePercent)}%</div>
+            <div class="rail-stat-lbl">Platform fee</div>
+          </div>
+        </div>
+        <p class="rail-note">
+          ${stripeLive
+            ? 'Stripe Checkout &amp; Connect Express payouts are active for subscriptions, PPV unlocks, and tips.'
+            : 'Upload videos, schedule your Queue, and configure pricing now. Live payments activate once Stripe keys are connected.'}
+        </p>
+        <a class="btn btn-secondary btn-sm btn-block" href="/creators?tab=settings">Configure Monetization</a>
+      </section>
+
+      <section class="rail-card">
+        <h2>Creator Shortcuts</h2>
+        ${rightRailQuick}
+      </section>
+
+      <footer class="rail-footer">
+        <div class="rail-footer-links">
           <a href="/about">About</a>
           <a href="/privacy-policy">Privacy</a>
           <a href="/legal">Terms</a>
-          <a href="/directory">Directory</a>
-        </div>
-        <strong>${esc(cfg.copyrightLine)}</strong>
-        <div class="side-footer-links">
-          <a href="/videos">Videos</a>
-          <a href="/creators">Monetization</a>
           <a href="/legal#open-source">License</a>
+          <a href="https://github.com/demuregramusa/JoIn" target="_blank" rel="noopener">Source</a>
         </div>
-        <div>All rights reserved.</div>
+        <div><strong>${esc(cfg.copyrightLine)}</strong> All rights reserved.</div>
       </footer>
     </aside>
-
-    <main class="main-col">
-      ${bodyHtml}
-    </main>
   </div>
 
   <nav class="mobile-nav" aria-label="Mobile navigation">
-    <a href="/explore">Explore</a>
-    <a href="/videos" class="${activeNav === 'videos' ? 'active' : ''}">Videos</a>
-    <a href="/creators" class="${activeNav === 'creators' ? 'active' : ''}">Creators</a>
-    <a href="/legal">Legal</a>
+    <a href="/home">${ICONS.home}<span>Home</span></a>
+    <a href="/explore">${ICONS.explore}<span>Explore</span></a>
+    <a href="/videos" class="${activeNav === 'videos' ? 'active' : ''}">${ICONS.videos}<span>Videos</span></a>
+    <a href="/creators" class="${activeNav === 'creators' ? 'active' : ''}">${ICONS.creators}<span>Studio</span></a>
   </nav>
 
   <dialog id="join-video-modal" class="modal" aria-label="Video player">

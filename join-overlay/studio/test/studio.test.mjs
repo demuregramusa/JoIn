@@ -5,8 +5,21 @@ import path from 'node:path';
 import test from 'node:test';
 import { computeSplit, formatUsd, getConfig, getReadiness } from '../src/config.mjs';
 import { safeReturnPath, signState, verifyState } from '../src/auth.mjs';
+import {
+  computeAnalyticsBreakdown,
+  computeEligibilityChecklist,
+  isVideoPubliclyVisible,
+  parseTipMenu,
+  sanitizeFolder,
+  sanitizeTipMenu,
+} from '../src/db.mjs';
 import { extForImageMime, extForVideoMime, resolveSafeStoragePath, streamFileWithRange } from '../src/media-store.mjs';
-import { renderLegalPage } from '../src/ui/pages.mjs';
+import {
+  renderCreatorDashboard,
+  renderLegalPage,
+  renderStorefrontPage,
+  renderVideosPage,
+} from '../src/ui/pages.mjs';
 import { renderLayout } from '../src/ui/layout.mjs';
 
 test('90/10 revenue split math is exact and integer-safe', () => {
@@ -32,9 +45,9 @@ test('readiness honestly reports missing Stripe & OAuth keys', () => {
 
 test('OAuth state HMAC signing blocks tampering & open redirects', () => {
   const secret = 'test-secret-123';
-  const tok = signState({ nonce: 'abc', next: '/creators?tab=videos' }, secret);
+  const tok = signState({ nonce: 'abc', next: '/creators?tab=vault' }, secret);
   const ok = verifyState(tok, secret);
-  assert.equal(ok.next, '/creators?tab=videos');
+  assert.equal(ok.next, '/creators?tab=vault');
   assert.equal(verifyState(tok + 'x', secret), null);
   assert.equal(verifyState(tok, 'wrong-secret'), null);
 
@@ -82,17 +95,132 @@ test('HTTP 206 byte-range streaming slices exact bytes', () => {
   }, 50));
 });
 
-test('SSR layout and legal page show JoIn™ and © 2027 Demure Platforms Inc. with zero Mastodon copy', () => {
+test('tip menu & folder sanitization enforce limits and strip unsafe characters', () => {
+  const parsed = sanitizeTipMenu('Coffee: $5\nShoutout: 25\nBad: 0.50\n<b>Custom</b>: 50\nItem4: 10\nItem5: 15\nItem6: 20\nItem7: 30');
+  assert.equal(parsed.length, 6);
+  assert.deepEqual(parsed[0], { label: 'Coffee', amount_cents: 500 });
+  assert.equal(parsed[2].label, 'bCustom/b');
+  assert.deepEqual(parseTipMenu(JSON.stringify(parsed)).length, 6);
+  assert.equal(sanitizeFolder('  <b>BTS</b>  '), 'bBTS/b');
+  assert.equal(sanitizeFolder('   '), 'General');
+});
+
+test('draft and future-scheduled videos stay hidden until publish_at passes', () => {
+  const now = new Date('2027-01-01T12:00:00Z');
+  assert.equal(isVideoPubliclyVisible({ published: true, status: 'published' }, now), true);
+  assert.equal(isVideoPubliclyVisible({ published: false, status: 'draft' }, now), false);
+  assert.equal(isVideoPubliclyVisible({ published: true, status: 'draft' }, now), false);
+  assert.equal(isVideoPubliclyVisible({ published: true, status: 'scheduled', publish_at: '2027-01-02T00:00:00Z' }, now), false);
+  assert.equal(isVideoPubliclyVisible({ published: true, status: 'scheduled', publish_at: '2026-12-31T00:00:00Z' }, now), true);
+});
+
+test('eligibility checklist & analytics breakdown stay strictly data-driven', () => {
+  const profile = { account_id: '1', username: 'alice', bio: 'Original filmmaker sharing weekly reels', monetization_terms_accepted_at: null, stripe_connect_onboarded: false };
+  const videos = [
+    { id: 'v1', title: 'Draft', published: false, status: 'draft', access_tier: 'free', views_count: 5 },
+    { id: 'v2', title: 'Published Clip', published: true, status: 'published', access_tier: 'ppv', views_count: 100 },
+  ];
+  const earnings = { subGrossCents: 2000, ppvGrossCents: 3000, tipGrossCents: 0, activeSubscribers: 2, ppvCount: 2, tipCount: 0, totalViews: 105 };
+  const list = computeEligibilityChecklist({ profile, earnings, videos, readiness: { stripeConfigured: false } });
+  assert.equal(list.find((x) => x.key === 'account').met, true);
+  assert.equal(list.find((x) => x.key === 'profile').met, true);
+  assert.equal(list.find((x) => x.key === 'terms').met, false);
+  assert.equal(list.find((x) => x.key === 'content').met, true);
+  assert.equal(list.find((x) => x.key === 'payouts').met, false);
+
+  const analytics = computeAnalyticsBreakdown(earnings, videos, { v2: { sales: 2, grossCents: 3000 } });
+  assert.equal(analytics.totalGrossCents, 5000);
+  assert.equal(analytics.streams.find((s) => s.key === 'ppv').percent, 60);
+  assert.equal(analytics.draftCount, 1);
+  assert.equal(analytics.publishedCount, 1);
+  assert.equal(analytics.topVideos[0].id, 'v2');
+});
+
+test('X/OnlyFans Creator Studio dashboard & Storefront render cleanly with zero Mastodon copy and zero inline styles', () => {
   const cfg = getConfig({ LOCAL_DOMAIN: 'join.demuregram.org' });
-  const html = renderLayout({
+  const readiness = getReadiness(cfg);
+  const profile = {
+    account_id: '1',
+    username: 'creator1',
+    display_name: 'Creator One',
+    bio: 'Weekly exclusive clips and breakdowns.',
+    monetization_enabled: true,
+    tips_enabled: true,
+    subscription_price_cents: 999,
+    subscription_title: 'VIP Pass',
+    subscription_benefits: 'All subscriber videos.',
+    promo_discount_percent: 20,
+    promo_label: 'Launch promo',
+    welcome_message: 'Welcome to the club!',
+    tip_menu_json: JSON.stringify([{ label: 'Coffee', amount_cents: 500 }]),
+    monetization_terms_accepted_at: null,
+    stripe_connect_account_id: null,
+    stripe_connect_onboarded: false,
+  };
+  const videos = [{ id: '11111111-1111-1111-1111-111111111111', title: 'Episode 1', description: 'Preview', access_tier: 'ppv', price_cents: 499, views_count: 12, published: true, status: 'published', vault_folder: 'Exclusives' }];
+  const earnings = { grossCents: 0, feeCents: 0, netCents: 0, withdrawnCents: 0, availableCents: 0, subGrossCents: 0, ppvGrossCents: 0, ppvCount: 0, tipGrossCents: 0, tipCount: 0, activeSubscribers: 0, activeMrrNetCents: 0, totalViews: 12, videoCount: 1, ppvByVideo: {} };
+  const analytics = computeAnalyticsBreakdown(earnings, videos, {});
+  const eligibility = computeEligibilityChecklist({ profile, earnings, videos, readiness });
+
+  const dashboardHtml = renderLayout({
     title: 'Creator Studio',
+    activeNav: 'creators',
+    session: { account_id: '1', username: 'creator1', display_name: 'Creator One' },
+    cfg,
+    readiness,
+    bodyHtml: renderCreatorDashboard({ cfg, readiness, profile, earnings, analytics, eligibility, videos, subscribers: [], ledger: [], payouts: [], activeTab: 'overview' }),
+  });
+
+  // Verify X left rail places Videos & Creator Studio BEFORE New Post CTA
+  const idxVideos = dashboardHtml.indexOf('href="/videos"');
+  const idxStudio = dashboardHtml.indexOf('href="/creators"');
+  const idxPost = dashboardHtml.indexOf('href="/publish"');
+  assert.ok(idxVideos > 0 && idxStudio > idxVideos && idxPost > idxStudio, 'New Post CTA must sit below Videos and Creator Studio in the left rail');
+
+  for (const label of ['Overview', 'Analytics', 'Vault', 'Queue', 'Subscribers', 'Statements', 'Settings', 'Original Content Rewards']) {
+    assert.match(dashboardHtml, new RegExp(label));
+  }
+  assert.equal(/mastodon/i.test(dashboardHtml), false);
+  assert.equal(/\sstyle="/i.test(dashboardHtml), false, 'Dashboard HTML must not contain inline style attributes');
+
+  const storefrontHtml = renderLayout({
+    title: 'Creator One',
     activeNav: 'creators',
     session: null,
     cfg,
-    bodyHtml: renderLegalPage({ cfg }),
+    readiness,
+    bodyHtml: renderStorefrontPage({ creator: profile, videos, tierFilter: 'all', session: null, isSubscribed: false, subscriberCount: 0, readiness, notice: '' }),
   });
-  assert.match(html, /JoIn™/);
-  assert.match(html, /© 2027 Demure Platforms Inc\./);
-  assert.equal(/mastodon/i.test(html), false, 'User-facing HTML must not contain Mastodon');
-  assert.match(html, /https:\/\/github\.com\/demuregramusa\/JoIn/);
+  assert.match(storefrontHtml, /20% OFF/);
+  assert.match(storefrontHtml, /Coffee · \$5\.00/);
+  assert.equal(/mastodon/i.test(storefrontHtml), false);
+  assert.equal(/\sstyle="/i.test(storefrontHtml), false);
+
+  const videosHtml = renderVideosPage({ videos: [], filter: 'all', query: '', session: null });
+  assert.equal(/\sstyle="/i.test(videosHtml), false);
+
+  const legalHtml = renderLayout({ title: 'Legal', activeNav: 'legal', session: null, cfg, readiness, bodyHtml: renderLegalPage({ cfg }) });
+  assert.match(legalHtml, /© 2027 Demure Platforms Inc\./);
+  assert.match(legalHtml, /https:\/\/github\.com\/demuregramusa\/JoIn/);
+  assert.equal(/mastodon/i.test(legalHtml), false);
+});
+
+test('join-enhance assets remove overlapping mobile bar and contain zero inline style mutations', () => {
+  const jsPath = path.resolve('..', 'join-mastodon', 'branding', 'join-enhance.js');
+  const cssPath = path.resolve('..', 'join-mastodon', 'branding', 'join-enhance.css');
+  const clientPath = path.resolve('src', 'ui', 'client.js');
+
+  const enhanceJs = fs.readFileSync(jsPath, 'utf8');
+  const enhanceCss = fs.readFileSync(cssPath, 'utf8');
+  const clientJs = fs.readFileSync(clientPath, 'utf8');
+
+  assert.equal(/position:\s*fixed/i.test(enhanceCss), false, 'join-enhance.css must not use position: fixed overlays that can collide with New Post');
+  assert.equal(/\.join-mobile-bar\s*\{/.test(enhanceCss), false, 'Legacy .join-mobile-bar CSS must be removed');
+  assert.equal(/\.style\./.test(enhanceJs), false, 'join-enhance.js must not mutate element.style (CSP)');
+  assert.equal(/style="/i.test(enhanceJs), false, 'join-enhance.js must not inject inline style attributes (CSP)');
+  assert.equal(/\.style\./.test(clientJs), false, 'client.js must not mutate element.style (CSP)');
+  assert.match(enhanceJs, /join-nav-stack/);
+  assert.match(enhanceJs, /join-nav-mini-item/);
+  assert.match(enhanceJs, /join-mobile-tab-item/);
+  assert.match(enhanceJs, /join-menu-item/);
 });

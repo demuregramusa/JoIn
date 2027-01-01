@@ -1,4 +1,7 @@
-/* JoIn™ native visual polish & white-label guard — matches Mastodon v5.0.4 theme tokens */
+/* JoIn™ native visual polish & X-style left-rail / mobile navigation
+ * Strictly avoids overlapping Mastodon's "New Post" button on desktop & mobile.
+ * © 2027 Demure Platforms Inc. All rights reserved.
+ */
 
 :root {
   --join-accent: #6364ff;
@@ -7,36 +10,69 @@
   --join-soft: #ececfe;
 }
 
-/* Hide any leftover upstream Mastodon attribution lockup */
 a[href*="joinmastodon.org"] {
   pointer-events: auto;
 }
 
-.join-nav-section {
+/* Visually hidden helper for icon-only rail / tab labels */
+.join-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Expanded desktop left-rail stack placed strictly ABOVE "New Post" */
+.join-nav-stack {
+  list-style: none;
+  margin: 4px 0 10px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: 6px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.join-nav-item {
+  list-style: none;
+  margin: 0 0 2px;
+  padding: 0;
+  width: 100%;
+  flex-shrink: 0;
 }
 
 .join-nav-link {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: 9999px;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px;
+  border-radius: var(--radius-3, 10px);
   color: var(--color-text-primary, #181820);
   text-decoration: none;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 20px;
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 140ms ease, color 140ms ease;
 }
 
-.join-nav-link:hover {
+.join-nav-link:hover,
+.join-nav-link[aria-current="page"] {
   background-color: var(--color-bg-highlight, rgba(99, 100, 255, 0.08));
-  color: var(--join-accent);
+  color: var(--color-text-primary, #181820);
   text-decoration: none;
+}
+
+.join-nav-link[aria-current="page"] {
+  font-weight: 700;
 }
 
 .join-nav-link svg {
@@ -45,8 +81,17 @@ a[href*="joinmastodon.org"] {
   flex-shrink: 0;
 }
 
+.join-nav-label {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .join-nav-badge {
   margin-left: auto;
+  flex-shrink: 0;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -55,6 +100,134 @@ a[href*="joinmastodon.org"] {
   border-radius: 9999px;
   background: var(--join-soft);
   color: var(--join-accent);
+}
+
+/* Comfortable spacing between injected creator links and New Post CTA */
+.join-after-nav-btn {
+  margin-top: 2px !important;
+}
+
+/* Collapsed 64px desktop icon-only rail (strictly no text/badge overflow) */
+.join-nav-mini-item {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 2px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.join-nav-mini-link {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 36px;
+  border-radius: var(--radius-3, 10px);
+  color: var(--color-text-primary, #181820);
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.join-nav-mini-link:hover {
+  background-color: var(--color-bg-highlight, rgba(99, 100, 255, 0.08));
+  color: var(--join-accent);
+  text-decoration: none;
+}
+
+.join-nav-mini-link svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+/* Signed-in mobile bottom tab bar Videos icon (sits inline — NEVER floats over Compose FAB) */
+.join-mobile-tab-item {
+  list-style: none;
+  flex-grow: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.join-mobile-tab-link {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 4px;
+  border-radius: var(--radius-3, 10px);
+  color: var(--color-text-primary, #181820);
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.join-mobile-tab-link:hover {
+  background-color: var(--color-bg-highlight, rgba(99, 100, 255, 0.08));
+  color: var(--join-accent);
+}
+
+.join-mobile-tab-link svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+/* Account menu popover items (X-style Creator Studio entry point on mobile & desktop) */
+.join-menu-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--color-text-primary, #181820);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+
+.join-menu-item:hover {
+  background-color: var(--color-bg-highlight, rgba(99, 100, 255, 0.08));
+  color: var(--join-accent);
+  text-decoration: none;
+}
+
+.join-menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.join-menu-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.join-menu-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.join-menu-divider {
+  height: 1px;
+  margin: 6px 8px;
+  background-color: var(--color-border-primary, rgba(0, 0, 0, 0.1));
+}
+
+/* Short desktop viewports: let header scroll naturally so nav never clips */
+@media (height < 640px) {
+  nav[aria-label="Main"] > header {
+    position: relative !important;
+  }
 }
 
 .join-brand-sub {
@@ -105,46 +278,16 @@ a[href*="joinmastodon.org"] {
   background: var(--join-accent-hover);
 }
 
-/* Auth page clean JoIn wordmark override */
+@media (max-width: 760px) {
+  .join-profile-monetize-btn {
+    margin-left: 0;
+  }
+}
+
 .logo--wordmark {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-}
-
-/* Mobile floating quick access for Videos & Creator Studio */
-@media (max-width: 630px) {
-  .join-mobile-bar {
-    position: fixed;
-    right: 12px;
-    bottom: 66px;
-    z-index: 900;
-    display: flex;
-    gap: 6px;
-  }
-  .join-mobile-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 7px 12px;
-    border-radius: 9999px;
-    background: var(--join-obsidian);
-    color: #fff !important;
-    font-size: 12px;
-    font-weight: 600;
-    text-decoration: none !important;
-    box-shadow: 0 4px 14px rgba(15, 16, 32, 0.28);
-  }
-}
-
-@media (min-width: 631px) {
-  .join-mobile-bar {
-    display: none;
-  }
-}
-
-.join-mobile-chip-primary {
-  background: var(--join-accent);
 }
 
 .join-hidden {

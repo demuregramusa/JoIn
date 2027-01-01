@@ -15,9 +15,18 @@ export function createPool(cfg) {
   });
 }
 
+export const VAULT_FOLDERS = [
+  'General',
+  'Behind the Scenes',
+  'Tutorials',
+  'Exclusives',
+  'Live Replays',
+];
+
 /**
  * Isolated Postgres schema `join_monetization` inside join-mastodon-db.
  * Never alters any Mastodon `public` schema table.
+ * All follow-up migrations are additive `ADD COLUMN IF NOT EXISTS`.
  */
 export async function initSchema(pool) {
   await pool.query(`CREATE SCHEMA IF NOT EXISTS join_monetization;`);
@@ -155,13 +164,171 @@ export async function initSchema(pool) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+
+  // Additive X/OnlyFans creator studio columns (idempotent on existing deployments)
+  await pool.query(`
+    ALTER TABLE join_monetization.creator_profiles
+      ADD COLUMN IF NOT EXISTS welcome_message TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS promo_discount_percent INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS promo_label TEXT NOT NULL DEFAULT '',
+      ADD COLUMN IF NOT EXISTS tip_menu_json TEXT NOT NULL DEFAULT '[]',
+      ADD COLUMN IF NOT EXISTS monetization_terms_accepted_at TIMESTAMPTZ;
+
+    ALTER TABLE join_monetization.creator_videos
+      ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'published',
+      ADD COLUMN IF NOT EXISTS publish_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS vault_folder TEXT NOT NULL DEFAULT 'General';
+
+    ALTER TABLE join_monetization.creator_subscriptions
+      ADD COLUMN IF NOT EXISTS fan_note TEXT NOT NULL DEFAULT '';
+  `);
+}
+
+export function sanitizeFolder(input) {
+  const clean = String(input || 'General').replace(/[<>]/g, '').trim().slice(0, 40);
+  return clean || 'General';
+}
+
+export function sanitizeTipMenu(input) {
+  let raw = input;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    try {
+      raw = JSON.parse(trimmed);
+    } catch {
+      // Allow simple newline syntax: "Coffee: 5"
+      raw = trimmed.split('\n').map((line) => {
+        const parts = line.split(/[:|–-]/);
+        if (parts.length < 2) return null;
+        return { label: parts.slice(0, -1).join(' ').trim(), amount_usd: parts[parts.length - 1].replace(/[^0-9.]/g, '') };
+      }).filter(Boolean);
+    }
+  }
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw) {
+    if (!item || out.length >= 6) break;
+    const label = String(item.label || '').replace(/[<>]/g, '').trim().slice(0, 40);
+    const usd = Number.parseFloat(String(item.amount_usd ?? ''));
+    if (!label || !Number.isFinite(usd) || usd < 1 || usd > 1000) continue;
+    out.push({ label, amount_cents: Math.round(usd * 100) });
+  }
+  return out;
+}
+
+export function parseTipMenu(jsonStr) {
+  try {
+    const arr = JSON.parse(jsonStr || '[]');
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter((x) => x && typeof x.label === 'string' && Number.isFinite(Number(x.amount_cents)) && Number(x.amount_cents) >= 100)
+      .slice(0, 6)
+      .map((x) => ({ label: x.label.slice(0, 40), amount_cents: Math.round(Number(x.amount_cents)) }));
+  } catch {
+    return [];
+  }
+}
+
+export function isVideoPubliclyVisible(video, now = new Date()) {
+  if (!video || !video.published) return false;
+  const status = video.status || 'published';
+  if (status === 'draft') return false;
+  if (status === 'scheduled' && video.publish_at) {
+    const dt = new Date(video.publish_at);
+    if (Number.isFinite(dt.getTime()) && dt.getTime() > now.getTime()) return false;
+  }
+  return true;
+}
+
+export function computeEligibilityChecklist({ profile, earnings, videos = [], readiness }) {
+  const publishedCount = videos.filter((v) => isVideoPubliclyVisible(v)).length;
+  const bioComplete = Boolean(profile?.bio && profile.bio.trim().length >= 10);
+  const termsAccepted = Boolean(profile?.monetization_terms_accepted_at);
+  const stripeReady = Boolean(readiness?.stripeConfigured);
+  const payoutConnected = Boolean(profile?.stripe_connect_onboarded);
+  return [
+    {
+      key: 'account',
+      label: 'Active JoIn creator account',
+      detail: `@${profile?.username || 'creator'} verified via JoIn OAuth`,
+      met: Boolean(profile?.account_id),
+    },
+    {
+      key: 'profile',
+      label: 'Complete storefront bio (10+ characters)',
+      detail: bioComplete ? 'Bio configured on your public storefront' : 'Add a bio in Settings so fans know what you offer',
+      met: bioComplete,
+    },
+    {
+      key: 'terms',
+      label: 'Accept Creator Monetization Terms',
+      detail: termsAccepted ? `Accepted on ${new Date(profile.monetization_terms_accepted_at).toLocaleDateString('en-US')}` : 'Review & accept in Settings (90% creator share / 10% fee)',
+      met: termsAccepted,
+    },
+    {
+      key: 'content',
+      label: 'Publish at least 1 original video',
+      detail: `${publishedCount} published video${publishedCount === 1 ? '' : 's'} · ${earnings?.totalViews || 0} total views`,
+      met: publishedCount >= 1,
+    },
+    {
+      key: 'payouts',
+      label: 'Connect payout account (Stripe Express)',
+      detail: !stripeReady
+        ? 'Awaiting server Stripe keys to enable live onboarding'
+        : payoutConnected
+          ? 'Stripe Express connected & ready for payouts'
+          : 'Connect your bank account in Statements',
+      met: stripeReady && payoutConnected,
+    },
+  ];
+}
+
+export function computeAnalyticsBreakdown(earnings, videos = [], ppvByVideo = {}) {
+  const subGross = Number(earnings?.subGrossCents || 0);
+  const ppvGross = Number(earnings?.ppvGrossCents || 0);
+  const tipGross = Number(earnings?.tipGrossCents || 0);
+  const totalGross = subGross + ppvGross + tipGross;
+  const pct = (v) => (totalGross > 0 ? Math.round((v / totalGross) * 100) : 0);
+
+  const publishedCount = videos.filter((v) => isVideoPubliclyVisible(v)).length;
+  const draftCount = videos.filter((v) => (v.status || 'published') === 'draft' || !v.published).length;
+  const scheduledCount = videos.filter((v) => (v.status || 'published') === 'scheduled' && v.publish_at && new Date(v.publish_at) > new Date()).length;
+
+  const topVideos = videos
+    .map((v) => {
+      const stats = ppvByVideo[v.id] || { sales: 0, grossCents: 0 };
+      return {
+        ...v,
+        ppv_sales: Number(stats.sales || 0),
+        ppv_gross_cents: Number(stats.grossCents || 0),
+      };
+    })
+    .sort((a, b) => (b.ppv_gross_cents - a.ppv_gross_cents) || (Number(b.views_count || 0) - Number(a.views_count || 0)))
+    .slice(0, 10);
+
+  return {
+    totalGrossCents: totalGross,
+    streams: [
+      { key: 'subscriptions', label: 'Subscriptions', count: `${earnings?.activeSubscribers || 0} active`, grossCents: subGross, percent: pct(subGross) },
+      { key: 'ppv', label: 'Pay-Per-View Videos', count: `${earnings?.ppvCount || 0} unlocks`, grossCents: ppvGross, percent: pct(ppvGross) },
+      { key: 'tips', label: 'Fan Tips', count: `${earnings?.tipCount || 0} tips`, grossCents: tipGross, percent: pct(tipGross) },
+    ],
+    publishedCount,
+    draftCount,
+    scheduledCount,
+    topVideos,
+  };
 }
 
 export async function canViewVideo({ pool, video, viewerAccountId }) {
   if (!video) return { allowed: false, reason: 'not_found' };
+  const isOwner = Boolean(viewerAccountId && viewerAccountId === video.creator_account_id);
+  if (isOwner) return { allowed: true, reason: 'owner' };
+  if (!isVideoPubliclyVisible(video)) return { allowed: false, reason: 'not_published' };
   if (video.access_tier === 'free') return { allowed: true, reason: 'free' };
   if (!viewerAccountId) return { allowed: false, reason: 'auth_required' };
-  if (viewerAccountId === video.creator_account_id) return { allowed: true, reason: 'owner' };
 
   if (video.access_tier === 'subscribers') {
     const res = await pool.query(
@@ -190,7 +357,7 @@ export async function canViewVideo({ pool, video, viewerAccountId }) {
 }
 
 export async function getCreatorEarningsSummary(pool, creatorAccountId) {
-  const [subLedger, ppvRes, tipsRes, payoutRes, subCountRes, viewsRes] = await Promise.all([
+  const [subLedger, ppvRes, tipsRes, payoutRes, subCountRes, viewsRes, ppvVideoRes] = await Promise.all([
     pool.query(
       `SELECT COALESCE(SUM(gross_cents),0)::bigint AS gross, COALESCE(SUM(platform_fee_cents),0)::bigint AS fees, COALESCE(SUM(creator_net_cents),0)::bigint AS net
        FROM join_monetization.subscription_ledger WHERE creator_account_id = $1`,
@@ -212,7 +379,7 @@ export async function getCreatorEarningsSummary(pool, creatorAccountId) {
       [creatorAccountId],
     ),
     pool.query(
-      `SELECT COUNT(*)::int AS active_subs
+      `SELECT COUNT(*)::int AS active_subs, COALESCE(SUM(creator_net_cents),0)::bigint AS active_mrr_net
        FROM join_monetization.creator_subscriptions
        WHERE creator_account_id = $1 AND status = 'active' AND (current_period_end IS NULL OR current_period_end > NOW())`,
       [creatorAccountId],
@@ -222,6 +389,13 @@ export async function getCreatorEarningsSummary(pool, creatorAccountId) {
        FROM join_monetization.creator_videos WHERE creator_account_id = $1`,
       [creatorAccountId],
     ),
+    pool.query(
+      `SELECT video_id, COUNT(*)::int AS sales, COALESCE(SUM(gross_cents),0)::bigint AS gross_cents
+       FROM join_monetization.creator_purchases
+       WHERE creator_account_id = $1 AND status = 'paid'
+       GROUP BY video_id`,
+      [creatorAccountId],
+    ),
   ]);
 
   const grossCents = Number(subLedger.rows[0].gross) + Number(ppvRes.rows[0].gross) + Number(tipsRes.rows[0].gross);
@@ -229,6 +403,11 @@ export async function getCreatorEarningsSummary(pool, creatorAccountId) {
   const netCents = Number(subLedger.rows[0].net) + Number(ppvRes.rows[0].net) + Number(tipsRes.rows[0].net);
   const withdrawnCents = Number(payoutRes.rows[0].withdrawn);
   const availableCents = Math.max(0, netCents - withdrawnCents);
+
+  const ppvByVideo = {};
+  for (const r of ppvVideoRes.rows) {
+    ppvByVideo[r.video_id] = { sales: Number(r.sales), grossCents: Number(r.gross_cents) };
+  }
 
   return {
     grossCents,
@@ -242,7 +421,9 @@ export async function getCreatorEarningsSummary(pool, creatorAccountId) {
     tipGrossCents: Number(tipsRes.rows[0].gross),
     tipCount: Number(tipsRes.rows[0].count),
     activeSubscribers: Number(subCountRes.rows[0].active_subs),
+    activeMrrNetCents: Number(subCountRes.rows[0].active_mrr_net),
     totalViews: Number(viewsRes.rows[0].views),
     videoCount: Number(viewsRes.rows[0].videos),
+    ppvByVideo,
   };
 }
