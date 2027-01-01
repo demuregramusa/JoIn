@@ -17,6 +17,12 @@
   const COPYRIGHT_LINE = '© 2027 Demure Platforms Inc.';
   const SITE_NAME = 'JoIn';
   const SITE_TM = 'JoIn™';
+  const LOCAL_HANDLE_RE = /@([A-Za-z0-9_.-]+)@join\.demuregram\.org\b/gi;
+
+  function cleanLocalHandles(str) {
+    if (!str || !/@join\.demuregram\.org/i.test(str)) return str;
+    return str.replace(LOCAL_HANDLE_RE, '@$1');
+  }
 
   const VIDEO_SVG =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -39,8 +45,13 @@
       svg.href = '/favicon.svg?v=3';
       head.appendChild(svg);
     }
-    if (/mastodon/i.test(document.title)) {
-      document.title = document.title.replace(/mastodon/gi, SITE_NAME);
+    let nextTitle = document.title;
+    if (/mastodon/i.test(nextTitle)) {
+      nextTitle = nextTitle.replace(/mastodon/gi, SITE_NAME);
+    }
+    nextTitle = cleanLocalHandles(nextTitle);
+    if (nextTitle !== document.title) {
+      document.title = nextTitle;
     }
   }
 
@@ -53,16 +64,33 @@
       const val = node.nodeValue;
       if (!val) continue;
       if (node.parentElement && node.parentElement.closest('script, style, textarea, input, code, pre')) continue;
-      if (/mastodon/i.test(val)) {
-        const next = val
+      let next = val;
+      if (/mastodon/i.test(next)) {
+        next = next
           .replace(/powered\s+by\s+Mastodon/gi, 'by Demure Platforms Inc.')
           .replace(/Mastodon\s+v?\d+\.\d+\.\d+/gi, `${SITE_TM} · ${COPYRIGHT_LINE}`)
           .replace(/\bMastodon\b:/g, `${SITE_TM}:`)
           .replace(/\bMastodon\b/g, SITE_NAME);
-        if (next !== val) updates.push([node, next]);
       }
+      if (/@join\.demuregram\.org/i.test(next)) {
+        next = cleanLocalHandles(next);
+      }
+      if (next !== val) updates.push([node, next]);
     }
     for (const [n, next] of updates) n.nodeValue = next;
+
+    document.querySelectorAll('[title*="@join.demuregram.org"], [aria-label*="@join.demuregram.org"]').forEach((el) => {
+      const t = el.getAttribute('title');
+      if (t) {
+        const nt = cleanLocalHandles(t);
+        if (nt !== t) el.setAttribute('title', nt);
+      }
+      const a = el.getAttribute('aria-label');
+      if (a) {
+        const na = cleanLocalHandles(a);
+        if (na !== a) el.setAttribute('aria-label', na);
+      }
+    });
 
     document.querySelectorAll('a[href*="joinmastodon.org"]').forEach((a) => {
       const href = a.getAttribute('href') || '';

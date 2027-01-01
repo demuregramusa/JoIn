@@ -226,9 +226,7 @@ export const DisabledAccountBanner: React.FC = () => {
                 disabledAccount: disabledAccountLink,
                 movedToAccount: (
                   <Link to={`/@${movedToAccount.acct}`}>
-                    {movedToAccount.acct.includes('@')
-                      ? movedToAccount.acct
-                      : `${movedToAccount.acct}@${domain}`}
+                    {movedToAccount.acct}
                   </Link>
                 ),
               }}

@@ -31,10 +31,6 @@ export function useAccountHandle(
 
     let acct = account.acct;
 
-    if (!acct.includes('@') && localDomain) {
-      acct = `${acct}@${localDomain}`;
-    }
-
     return `@${acct}`;
   }, [account, localDomain, intl]);
 }

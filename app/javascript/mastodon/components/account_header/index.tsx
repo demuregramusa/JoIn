@@ -33,10 +33,7 @@ import { AccountTabs } from './tabs';
 
 const titleFromAccount = (account: Account) => {
   const displayName = account.display_name;
-  const acct =
-    account.acct === account.username
-      ? `${account.username}@${localDomain}`
-      : account.acct;
+  const acct = account.acct;
   const prefix =
     displayName.trim().length === 0 ? account.username : displayName;
 

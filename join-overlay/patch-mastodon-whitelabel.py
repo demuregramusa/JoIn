@@ -147,6 +147,9 @@ def replace_mastodon_copy(text: str) -> str:
         ("keeping Mastodon", f"keeping {SITE_NAME}"),
         ("pollinating Mastodon", f"pollinating {SITE_NAME}"),
         ("use Mastodon.", f"use {SITE_NAME}."),
+        ("A handle is like an email address", "About this handle"),
+        ("Just like you can send emails to people using different email providers, you can interact with people on other connected networks, and with anyone on other Fediverse apps.", f"On {SITE_TM}, local accounts use a clean @username handle. You can also connect with profiles on other supported networks."),
+        ("Just like you can send emails to people using different email providers, you can interact with people on other Mastodon servers, and with anyone on other Fediverse apps.", f"On {SITE_TM}, local accounts use a clean @username handle. You can also connect with profiles on other supported networks."),
     ]
     for old, new in pairs:
         text = text.replace(old, new)
@@ -270,8 +273,8 @@ def patch_haml_and_erb_views() -> None:
                 f"    %meta{{ name: 'copyright', content: '{COPYRIGHT}' }}\n"
                 f"    %meta{{ name: 'author', content: '{COMPANY}' }}\n"
                 f"    %meta{{ property: 'og:site_name', content: '{SITE_TM}' }}\n"
-                "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=6' }\n"
-                "    %script{ src: '/join-enhance.js?v=6', defer: true }\n"
+                "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=7' }\n"
+                "    %script{ src: '/join-enhance.js?v=7', defer: true }\n"
             )
             if "  %body" in t:
                 t = t.replace("  %body", inject + "  %body", 1)
@@ -296,8 +299,8 @@ def patch_haml_and_erb_views() -> None:
                 t = t.replace(
                     "  %body",
                     "    %link{ rel: 'icon', href: '/favicon.svg?v=3', type: 'image/svg+xml' }\n"
-                    "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=6' }\n"
-                    "    %script{ src: '/join-enhance.js?v=6', defer: true }\n"
+                    "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=7' }\n"
+                    "    %script{ src: '/join-enhance.js?v=7', defer: true }\n"
                     "  %body",
                     1,
                 )
@@ -380,6 +383,97 @@ def patch_compiled_js_packs() -> None:
         if t != orig:
             write_text_if_changed(js, t, track_pack=True)
             log(f"patched JS chunk: {js.relative_to(packs)}")
+
+
+def patch_local_handle_display() -> None:
+    """Display clean X-style @username handles for local accounts site-wide
+    without altering WebFinger, ActivityPub, or OAuth identifiers."""
+    ruby_replacements: list[tuple[Path, list[tuple[str, str]]]] = [
+        (
+            ROOT / "app" / "helpers" / "accounts_helper.rb",
+            [('"@#{account.acct}@#{site_hostname}"', '"@#{account.acct}"')],
+        ),
+        (
+            ROOT / "app" / "views" / "layouts" / "modal.html.haml",
+            [("@#{current_account.local_username_and_domain}", "@#{current_account.username}")],
+        ),
+        (
+            ROOT / "app" / "views" / "auth" / "registrations" / "new.html.haml",
+            [('                 append: "@#{site_hostname}",\n', "")],
+        ),
+        (
+            ROOT / "app" / "views" / "oauth" / "authorizations" / "require_reauth.html.haml",
+            [("handle: current_account.local_username_and_domain", 'handle: "@#{current_account.username}"')],
+        ),
+        (
+            ROOT / "app" / "views" / "settings" / "deletes" / "show.html.haml",
+            [("acct: current_account.local_username_and_domain", 'acct: "@#{current_account.username}"')],
+        ),
+        (
+            ROOT / "app" / "views" / "accounts" / "show.rss.ruby",
+            [
+                ("acct: @account.local_username_and_domain", "acct: @account.username"),
+                ('doc.generator("Mastodon v#{Mastodon::Version}")', f'doc.generator("{SITE_TM}")'),
+            ],
+        ),
+        (
+            ROOT / "app" / "views" / "email_subscription_mailer" / "confirmation.html.haml",
+            [('acct: "#{@subscription.account.username}@#{@instance}"', "acct: @subscription.account.username")],
+        ),
+        (
+            ROOT / "app" / "views" / "email_subscription_mailer" / "confirmation.text.erb",
+            [('acct: "#{@subscription.account.username}@#{@instance}"', "acct: @subscription.account.username")],
+        ),
+        (
+            ROOT / "app" / "mailers" / "user_mailer.rb",
+            [('acct: "@#{user.account.local_username_and_domain}"', 'acct: "@#{user.account.username}"')],
+        ),
+    ]
+    for path, reps in ruby_replacements:
+        if not path.exists():
+            continue
+        t = path.read_text(encoding="utf-8", errors="ignore")
+        orig = t
+        for old, new in reps:
+            t = t.replace(old, new)
+        if t != orig:
+            write_text_if_changed(path, t)
+            log(f"cleaned local handle display in {path.relative_to(ROOT)}")
+
+    packs = ROOT / "public" / "packs"
+    if not packs.exists():
+        return
+
+    use_acct_re = re.compile(
+        r'return!([A-Za-z0-9_$]+)\.includes\([`"\']@[`"\']\)&&[A-Za-z0-9_$]+&&\(\1=`\$\{\1\}@\$\{[A-Za-z0-9_$]+\}`\),`@\$\{\1\}`'
+    )
+    title_from_acct_re = re.compile(
+        r'([A-Za-z0-9_$]+)\.acct===\1\.username\?`\$\{\1\.username\}@\$\{[A-Za-z0-9_$]+\}`:\1\.acct'
+    )
+    logged_out_moved_re = re.compile(
+        r'([A-Za-z0-9_$]+\.acct)\.includes\([`"\']@[`"\']\)\?\1:`\$\{\1\}@\$\{[A-Za-z0-9_$]+\}`'
+    )
+    name_help_handle_re = re.compile(
+        r'([=,])`@\$\{([A-Za-z0-9_$]+)\}@\$\{([A-Za-z0-9_$]+)\}`'
+    )
+
+    for js in sorted(packs.rglob("*.js")):
+        if js.name.endswith((".gz", ".br")) or "sw.js" in js.name or js.parent.name == "intl":
+            continue
+        t = js.read_text(encoding="utf-8", errors="ignore")
+        orig = t
+        t = use_acct_re.sub(r"return`@${\1}`", t)
+        t = title_from_acct_re.sub(r"\1.acct", t)
+        t = logged_out_moved_re.sub(r"\1", t)
+        if "account.name.help.header" in t:
+            t = name_help_handle_re.sub(
+                r'\1(\3&&\3!==(typeof window<"u"?window.location.hostname:"")?`@${\2}@${\3}`:`@${\2}`)',
+                t,
+            )
+            t = t.replace("A handle is like an email address", "About this handle")
+        if t != orig:
+            write_text_if_changed(js, t, track_pack=True)
+            log(f"cleaned local handle display in JS pack: {js.relative_to(packs)}")
 
 
 def patch_meta_and_source_url() -> None:
@@ -547,6 +641,7 @@ def main() -> int:
     patch_en_yml()
     patch_haml_and_erb_views()
     patch_compiled_js_packs()
+    patch_local_handle_display()
     patch_meta_and_source_url()
     cachebust_and_update_sri()
     log(f"DONE stats={json.dumps(stats)} modified_packs={len(modified_pack_files)}")

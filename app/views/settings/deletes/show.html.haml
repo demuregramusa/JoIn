@@ -1,5 +1,5 @@
 - content_for :page_title do
-  = t('deletes.title', acct: current_account.local_username_and_domain)
+  = t('deletes.title', acct: "@#{current_account.username}")
 
 = simple_form_for @confirmation, url: settings_delete_path, method: :delete do |f|
   .flash-message.warning.left-align

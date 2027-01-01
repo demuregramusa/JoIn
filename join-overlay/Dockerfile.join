@@ -9,6 +9,6 @@ RUN (command -v python3 >/dev/null 2>&1 || (apt-get update -qq && apt-get instal
  && python3 /tmp/patch-mastodon-whitelabel.py /opt/join-branding /opt/mastodon \
  && rm -f /tmp/patch-mastodon-whitelabel.py \
  && ruby -ryaml -e "YAML.load_file('/opt/mastodon/config/locales/en.yml'); puts 'EN_YML_VALID'" \
- && chown -R mastodon:mastodon /opt/mastodon/public /opt/mastodon/config/locales /opt/mastodon/app/views
+ && chown -R mastodon:mastodon /opt/mastodon/public /opt/mastodon/config/locales /opt/mastodon/app/views /opt/mastodon/app/helpers /opt/mastodon/app/mailers
 
 USER mastodon
