@@ -273,11 +273,13 @@ def patch_haml_and_erb_views() -> None:
                 f"    %meta{{ name: 'copyright', content: '{COPYRIGHT}' }}\n"
                 f"    %meta{{ name: 'author', content: '{COMPANY}' }}\n"
                 f"    %meta{{ property: 'og:site_name', content: '{SITE_TM}' }}\n"
-                "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=7' }\n"
-                "    %script{ src: '/join-enhance.js?v=7', defer: true }\n"
+                "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=8' }\n"
+                "    %script{ src: '/join-enhance.js?v=8', defer: true }\n"
             )
             if "  %body" in t:
                 t = t.replace("  %body", inject + "  %body", 1)
+        t = re.sub(r"/join-enhance\.css\?v=\d+", "/join-enhance.css?v=8", t)
+        t = re.sub(r"/join-enhance\.js\?v=\d+", "/join-enhance.js?v=8", t)
         t = t.replace("alt: 'Mastodon'", f"alt: '{SITE_NAME}'")
         t = replace_mastodon_copy(t)
         write_text_if_changed(app_layout, t)
@@ -299,11 +301,13 @@ def patch_haml_and_erb_views() -> None:
                 t = t.replace(
                     "  %body",
                     "    %link{ rel: 'icon', href: '/favicon.svg?v=3', type: 'image/svg+xml' }\n"
-                    "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=7' }\n"
-                    "    %script{ src: '/join-enhance.js?v=7', defer: true }\n"
+                    "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=8' }\n"
+                    "    %script{ src: '/join-enhance.js?v=8', defer: true }\n"
                     "  %body",
                     1,
                 )
+        t = re.sub(r"/join-enhance\.css\?v=\d+", "/join-enhance.css?v=8", t)
+        t = re.sub(r"/join-enhance\.js\?v=\d+", "/join-enhance.js?v=8", t)
         if t != orig:
             write_text_if_changed(p, t)
 

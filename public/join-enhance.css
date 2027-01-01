@@ -114,16 +114,302 @@ html[data-color-scheme="dark"] body {
   color: #e7e9ea;
 }
 
-/* Official X compose modal shape & backdrop on Mastodon dialogs */
-.modal-root__modal,
+/* Official X compose modal shape & backdrop on Mastodon dialogs
+ * Scoped to .dialog-modal and dialog[open] so media/video lightboxes stay full-size.
+ */
+.modal-root {
+  z-index: 10000;
+}
+.modal-root__container {
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  z-index: 10001;
+}
+.modal-root__modal.dialog-modal,
 dialog[open] {
   border-radius: 16px !important;
   border: 1px solid var(--color-border-primary, #eff3f4) !important;
   max-width: 600px;
 }
+.modal-root__modal.dialog-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 600px);
+  max-width: calc(100vw - 16px);
+  max-height: min(88dvh, 760px);
+  overflow: hidden;
+  box-sizing: border-box;
+  margin: auto;
+  background: var(--color-bg-primary) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.dialog-modal__header {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 12;
+  gap: 12px;
+  background: var(--color-bg-primary);
+  border-bottom: 1px solid var(--color-border-primary);
+}
+.dialog-modal__header__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dialog-modal__header__close {
+  flex-shrink: 0;
+}
+.dialog-modal__content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.dialog-modal__content__form {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.dialog-modal__content__actions {
+  flex: 0 0 auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 12;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: var(--color-bg-primary);
+  border-top: 1px solid var(--color-border-primary);
+  padding: 12px 24px max(16px, env(safe-area-inset-bottom));
+}
+.dialog-modal__content__actions .button,
+.dialog-modal__content__actions button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.dialog-modal__popout,
+.modal-root__container .privacy-dropdown__dropdown {
+  z-index: 10002 !important;
+  background: var(--color-bg-primary);
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 .modal-root__overlay,
 dialog::backdrop {
   background-color: rgba(91, 112, 131, 0.4) !important;
+}
+
+/* Add / Replace cover photo modal (ImageUploadModal & ImageAltModal)
+ * Matches X (1500x500 / 3:1) & OnlyFans safe-area modal ergonomics with zero overlap.
+ */
+._account_edit_modals__wrapper,
+[class*="account_edit_modals__wrapper"] {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+._account_edit_modals__uploadWrapper,
+[class*="account_edit_modals__uploadWrapper"] {
+  min-height: 0;
+  flex: 1 0 auto;
+  justify-content: flex-start;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 20px 24px 0;
+}
+._account_edit_modals__uploadStepSelect,
+[class*="account_edit_modals__uploadStepSelect"] {
+  margin: auto 0;
+  padding: clamp(28px, 7dvh, 64px) 16px;
+}
+._account_edit_modals__cropContainer,
+[class*="account_edit_modals__cropContainer"] {
+  flex: 0 0 auto;
+  width: 100%;
+  height: clamp(190px, 40dvh, 300px);
+  min-height: 190px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 0;
+  border-radius: 12px;
+  background: var(--color-bg-secondary);
+}
+._account_edit_modals__cropActions,
+[class*="account_edit_modals__cropActions"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 12;
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: auto;
+  margin-inline: -24px;
+  padding: 12px 24px max(16px, env(safe-area-inset-bottom));
+  background: var(--color-bg-primary);
+  border-top: 1px solid var(--color-border-primary);
+  box-sizing: border-box;
+}
+._account_edit_modals__cropActions .button,
+._account_edit_modals__cropActions button,
+[class*="account_edit_modals__cropActions"] .button,
+[class*="account_edit_modals__cropActions"] button {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+}
+._account_edit_modals__zoomControl,
+[class*="account_edit_modals__zoomControl"] {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 100%;
+  margin-right: auto;
+}
+._account_edit_modals__zoomControl input,
+[class*="account_edit_modals__zoomControl"] input {
+  width: 100%;
+  max-width: 220px;
+  box-sizing: border-box;
+}
+._account_edit_modals__altImage,
+[class*="account_edit_modals__altImage"] {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 150px;
+  height: auto;
+  flex-shrink: 0;
+  object-fit: contain;
+  align-self: flex-start;
+  box-sizing: border-box;
+  border-radius: 12px;
+}
+
+/* Edit Profile page: X 3:1 cover banner, crisp avatar ring, non-overlapping Done header */
+._comp_column_header__root,
+[class*="comp_column_header__root"] {
+  z-index: 25;
+  isolation: isolate;
+  background: var(--color-bg-primary) !important;
+}
+._comp_column_header__rightButtons,
+[class*="comp_column_header__rightButtons"] {
+  flex-shrink: 0;
+  white-space: nowrap;
+  position: relative;
+  z-index: 1;
+}
+._comp_column_header__rightButtons .button,
+._comp_column_header__rightButtons button,
+[class*="comp_column_header__rightButtons"] .button,
+[class*="comp_column_header__rightButtons"] button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+._feat_account_edit__profileImage,
+[class*="feat_account_edit__profileImage"] {
+  aspect-ratio: 3 / 1;
+  height: auto;
+  min-height: 120px;
+  max-height: 200px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  z-index: 0;
+}
+._feat_account_edit__profileImage ._feat_account_edit__imageButton,
+[class*="feat_account_edit__profileImage"] [class*="feat_account_edit__imageButton"] {
+  top: 12px;
+  right: 12px;
+}
+._feat_account_edit__avatar,
+[class*="feat_account_edit__avatar"] {
+  position: relative;
+  z-index: 2;
+  margin-top: -42px;
+  margin-left: var(--space-4, 16px);
+}
+._feat_account_edit__avatar > .account__avatar,
+[class*="feat_account_edit__avatar"] > .account__avatar {
+  border: 4px solid var(--color-bg-primary);
+  box-sizing: border-box;
+}
+._feat_account_edit__imageButton,
+[class*="feat_account_edit__imageButton"] {
+  z-index: 3;
+}
+
+/* Onboarding profile setup: keep cover icon clear of avatar ring */
+.onboarding__profile .app-form__header-input {
+  overflow: hidden;
+  isolation: isolate;
+}
+.onboarding__profile .app-form__avatar-input {
+  border: 4px solid var(--color-bg-primary);
+  box-sizing: border-box;
+  z-index: 2;
+}
+.onboarding__profile .app-form__header-input.selected .icon {
+  top: 8px;
+  bottom: auto;
+  inset-inline: auto 8px;
+  transform: none;
+}
+
+@media (min-height: 500.02px) {
+  ._comp_modal_shell_redesign__body,
+  [class*="comp_modal_shell_redesign__body"] {
+    max-height: calc(100dvh - 200px);
+  }
+}
+
+@media (max-width: 630px) {
+  .modal-root__container {
+    padding: 8px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .modal-root__modal.dialog-modal {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    margin: auto 0;
+  }
+  .dialog-modal__content__form {
+    padding: 16px;
+  }
+  ._account_edit_modals__uploadWrapper,
+  [class*="account_edit_modals__uploadWrapper"] {
+    padding: 16px 16px 0;
+  }
+  ._account_edit_modals__cropActions,
+  [class*="account_edit_modals__cropActions"] {
+    margin-inline: -16px;
+    padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  ._account_edit_modals__zoomControl,
+  [class*="account_edit_modals__zoomControl"] {
+    flex: 1 1 100%;
+    margin-right: 0;
+  }
+  ._account_edit_modals__zoomControl input,
+  [class*="account_edit_modals__zoomControl"] input {
+    max-width: 100%;
+  }
+  .dialog-modal__content__actions {
+    padding: 12px 16px max(16px, env(safe-area-inset-bottom));
+  }
 }
 .compose-form .compose-form__publish-button-wrapper .button,
 .button--block {

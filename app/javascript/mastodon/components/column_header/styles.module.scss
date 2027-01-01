@@ -4,7 +4,8 @@
 .root {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 25;
+  isolation: isolate;
 
   // Cover up outer borders on Column component
   margin-inline: calc(-1 * var(--bw-default));
