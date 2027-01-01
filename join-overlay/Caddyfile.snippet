@@ -7,6 +7,14 @@ join.demuregram.org {
 		Referrer-Policy "strict-origin-when-cross-origin"
 	}
 
+	handle /manifest {
+		rewrite * /manifest.json
+		root * /opt/join-mastodon/branding
+		file_server
+		header Content-Type "application/manifest+json; charset=utf-8"
+		header Cache-Control "public, max-age=3600"
+	}
+
 	@join_brand_files path /favicon.ico /favicon.svg /favicon-16x16.png /favicon-32x32.png /favicon-48x48.png /apple-touch-icon.png /icon-192.png /icon-512.png /og-image.png /default-avatar.png /default-header.png /loading.png /oops.png /manifest.json /join-enhance.js /join-enhance.css /logo.svg /logo-symbol-icon.svg /logo-symbol-wordmark.svg /logo-symbol-wordmark-dark.svg
 	handle @join_brand_files {
 		root * /opt/join-mastodon/branding

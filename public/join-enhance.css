@@ -142,3 +142,18 @@ a[href*="joinmastodon.org"] {
     display: none;
   }
 }
+
+.join-mobile-chip-primary {
+  background: var(--join-accent);
+}
+
+.join-hidden {
+  display: none !important;
+}
+
+.join-auth-wordmark {
+  height: 44px;
+  width: auto;
+  display: block;
+  margin: 0 auto;
+}

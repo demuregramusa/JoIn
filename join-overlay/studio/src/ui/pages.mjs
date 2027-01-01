@@ -87,7 +87,7 @@ export function renderCreatorLoginPage({ cfg, readiness }) {
       <div class="empty-state" style="padding-top:34px;">
         <img src="/favicon.svg?v=3" alt="${esc(cfg.brandTm)}" style="width:76px;height:76px;border-radius:20px;" />
         <h3>Monetize your videos &amp; audience on ${esc(cfg.brandTm)}</h3>
-        <p>Launch monthly memberships, publish pay-per-view videos, accept fan tips, track real earnings, and withdraw directly to your bank — creators keep <strong>${esc(cfg.creatorSharePercent)}%</strong>.</p>
+        <p>Launch monthly memberships, publish pay-per-view videos, accept fan tips, track real earnings, and withdraw directly to your bank via Stripe Connect — creators keep <strong>${esc(cfg.creatorSharePercent)}%</strong>.</p>
         ${readiness.oauthConfigured
           ? `<a class="btn btn-primary" href="/api/creators/auth/login?next=/creators">Sign in with your JoIn account</a>`
           : `<div class="banner banner-warn" style="text-align:left;max-width:480px;margin:0 auto;">OAuth sign-in is awaiting provisioning (${esc(readiness.missingOAuth.join(', '))}). Run the JoIn deploy bootstrap to finish linking Creator Studio.</div>`}

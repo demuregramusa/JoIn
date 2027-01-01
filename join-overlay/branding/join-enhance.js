@@ -68,24 +68,21 @@
       const img = document.createElement('img');
       img.src = '/logo-symbol-wordmark.svg?v=3';
       img.alt = SITE_TM;
-      img.style.height = '44px';
-      img.style.width = 'auto';
-      img.style.display = 'block';
-      img.style.margin = '0 auto';
+      img.className = 'join-auth-wordmark';
       if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
         img.src = '/logo-symbol-wordmark-dark.svg?v=3';
       }
       svg.replaceWith(img);
     });
 
-    // Remove Mastodon elephant SVG next to "powered by" in sidebar brand lockup
+    // Remove Mastodon elephant SVG next to "by Demure Platforms Inc." in sidebar brand lockup
     document.querySelectorAll('a[href="/legal"] svg, .navigation-panel svg').forEach((svg) => {
       const txt = svg.parentElement?.textContent || '';
       if (svg.getAttribute('aria-label') === 'Mastodon' || /by Demure Platforms Inc\./i.test(txt)) {
         if (svg.closest('.join-nav-link')) return;
         const vb = svg.getAttribute('viewBox') || '';
         if (vb.includes('61 65') || vb.includes('79 75') || svg.classList.contains('logo--icon')) {
-          svg.style.display = 'none';
+          svg.classList.add('join-hidden');
         }
       }
     });
@@ -166,7 +163,7 @@
     bar.className = 'join-mobile-bar';
     bar.innerHTML = `
       <a class="join-mobile-chip" href="/videos">Videos</a>
-      <a class="join-mobile-chip" href="/creators" style="background:#6364ff;">Creators</a>
+      <a class="join-mobile-chip join-mobile-chip-primary" href="/creators">Creators</a>
     `;
     document.body.appendChild(bar);
   }
