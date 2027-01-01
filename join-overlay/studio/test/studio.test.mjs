@@ -292,3 +292,67 @@ test('renderCreatorLoginPage displays clear notice when OAuth is canceled or err
   assert.match(errored, /Sign-in could not be completed/i);
   assert.equal(/\sstyle="/i.test(canceled + errored), false);
 });
+
+test('Creator Studio removes cluttered pills, fixes logged-out CTA, and applies X/Twitter Light & Lights Out palettes site-wide', async () => {
+  const { fileURLToPath } = await import('node:url');
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const studioCss = fs.readFileSync(path.resolve(testDir, '..', 'src', 'ui', 'styles.css'), 'utf8');
+  const clientJs = fs.readFileSync(path.resolve(testDir, '..', 'src', 'ui', 'client.js'), 'utf8');
+  const enhanceCss = fs.readFileSync(path.resolve(testDir, '..', '..', 'join-mastodon', 'branding', 'join-enhance.css'), 'utf8');
+  const enhanceJs = fs.readFileSync(path.resolve(testDir, '..', '..', 'join-mastodon', 'branding', 'join-enhance.js'), 'utf8');
+
+  const cfg = getConfig({ LOCAL_DOMAIN: 'join.demuregram.org' });
+  const readiness = getReadiness(cfg);
+  const loggedOutHtml = renderLayout({
+    title: 'Creator Studio',
+    activeNav: 'creators',
+    session: null,
+    cfg,
+    readiness,
+    bodyHtml: renderCreatorLoginPage({ cfg, readiness }),
+  });
+
+  // Zero cluttered pill badges on left nav, landing cards, or right rail
+  assert.equal(/badge-earn/i.test(loggedOutHtml), false, 'Left rail must not render EARN pill');
+  assert.equal(/>Earn</i.test(loggedOutHtml), false, 'Left rail must not render Earn badge text');
+  assert.equal(/>Checklist</i.test(loggedOutHtml), false);
+  assert.equal(/>Server-Gated</i.test(loggedOutHtml), false);
+  assert.equal(/>CSV \+ Stripe</i.test(loggedOutHtml), false);
+  assert.equal(/>Setup</i.test(loggedOutHtml), false);
+  assert.equal(/'Earn'/.test(enhanceJs), false, 'join-enhance.js must not inject Earn badge');
+
+  // Honest status dot + text (never claims live when Stripe unconfigured)
+  assert.match(loggedOutHtml, /Billing activation pending/);
+  assert.equal(/href="\/api\/creators\/auth\/login\?next=%2Fcreators%3Ftab%3Dsettings"/.test(loggedOutHtml), true, 'Logged-out right-rail CTA must route through OAuth login');
+
+  // When signed in, right-rail CTA goes directly to settings
+  const loggedInHtml = renderLayout({
+    title: 'Creator Studio',
+    activeNav: 'creators',
+    session: { account_id: '1', username: 'alice' },
+    cfg,
+    readiness: { ...readiness, stripeConfigured: true },
+    bodyHtml: '<div />',
+  });
+  assert.match(loggedInHtml, /Payments &amp; payouts active/);
+  assert.match(loggedInHtml, /href="\/creators\?tab=settings">Configure monetization/);
+
+  // Theme toggle hook & exact X/Twitter colors (zero purple/lavender tokens)
+  assert.match(loggedOutHtml, /data-theme-toggle/);
+  assert.match(clientJs, /data-theme-toggle/);
+  assert.match(studioCss, /--bg-page:\s*#ffffff;/i);
+  assert.match(studioCss, /--bg-page:\s*#000000;/i);
+  assert.match(studioCss, /--accent:\s*#1d9bf0;/i);
+  assert.match(studioCss, /--border:\s*#eff3f4;/i);
+  assert.match(studioCss, /--border:\s*#2f3336;/i);
+  assert.equal(/#6364ff|#563acc|#4338ca|#2c2463|#0f1020|#f9f7fc|#181b2a/i.test(studioCss), false, 'styles.css must not contain legacy purple/lavender colors');
+
+  // Entire Mastodon shell overrides to X/Twitter Light & Lights Out Dark
+  assert.match(enhanceCss, /html\[data-color-scheme="light"\]/);
+  assert.match(enhanceCss, /html\[data-color-scheme="dark"\]/);
+  assert.match(enhanceCss, /--base-color-bg:\s*#ffffff;/i);
+  assert.match(enhanceCss, /--base-color-bg:\s*#000000;/i);
+  assert.match(enhanceCss, /--color-border-brand:\s*#1d9bf0;/i);
+  assert.equal(/#6364ff|#563acc|#4338ca|#0f1020|#ececfe/i.test(enhanceCss), false, 'join-enhance.css must not contain legacy purple colors');
+});
+

@@ -77,6 +77,9 @@ export function renderLayout({
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>${esc(title)} - ${esc(cfg.brandName)}</title>
   <meta name="description" content="${esc(description)}" />
@@ -91,8 +94,8 @@ export function renderLayout({
   <link rel="shortcut icon" href="/favicon.ico?v=3" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/studio-assets/styles.css?v=3" />
-  <script src="/studio-assets/client.js?v=2" defer></script>
+  <link rel="stylesheet" href="/studio-assets/styles.css?v=4" />
+  <script src="/studio-assets/client.js?v=3" defer></script>
 </head>
 <body>
   <div class="x-shell">
@@ -112,7 +115,7 @@ export function renderLayout({
           <a href="/notifications">${ICONS.notifications}<span>Notifications</span></a>
           <a href="/public">${ICONS.feeds}<span>Public Feeds</span></a>
           <a href="/videos" class="${activeNav === 'videos' ? 'active' : ''}">${ICONS.videos}<span>Videos</span></a>
-          <a href="/creators" class="${activeNav === 'creators' ? 'active' : ''}">${ICONS.creators}<span>Creator Studio</span><span class="badge-earn">Earn</span></a>
+          <a href="/creators" class="${activeNav === 'creators' ? 'active' : ''}">${ICONS.creators}<span>Creator Studio</span></a>
           ${session ? `<a href="/@${encodeURIComponent(session.username)}">${ICONS.profile}<span>Profile</span></a>` : ''}
           <a href="/legal" class="${activeNav === 'legal' ? 'active' : ''}">${ICONS.legal}<span>Terms &amp; Legal</span></a>
         </nav>
@@ -120,6 +123,10 @@ export function renderLayout({
         <a class="btn btn-primary btn-post-cta" href="/publish">${ICONS.post}<span>New Post</span></a>
 
         <div class="x-left-bottom">
+          <button type="button" class="theme-toggle" id="join-theme-toggle" data-theme-toggle aria-label="Switch color theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            <span data-theme-label>Switch theme</span>
+          </button>
           ${accountFooter}
         </div>
       </div>
@@ -136,10 +143,7 @@ export function renderLayout({
       </form>
 
       <section class="rail-card">
-        <div class="rail-card-head">
-          <h2>Monetization Status</h2>
-          <span class="status-pill ${stripeLive ? 'ok' : 'pending'}">${stripeLive ? 'Live' : 'Setup'}</span>
-        </div>
+        <h2>Creator Monetization</h2>
         <div class="rail-stat-row">
           <div>
             <div class="rail-stat-val">${esc(cfg.creatorSharePercent)}%</div>
@@ -150,12 +154,18 @@ export function renderLayout({
             <div class="rail-stat-lbl">Platform fee</div>
           </div>
         </div>
+        <div class="rail-status ${stripeLive ? 'rail-status-live' : 'rail-status-pending'}">
+          <span class="rail-status-dot" aria-hidden="true"></span>
+          <span>${stripeLive ? 'Payments &amp; payouts active' : 'Billing activation pending'}</span>
+        </div>
         <p class="rail-note">
           ${stripeLive
-            ? 'Stripe Checkout &amp; Connect Express payouts are active for subscriptions, PPV unlocks, and tips.'
-            : 'Upload videos, schedule your Queue, and configure pricing now. Live payments activate once Stripe keys are connected.'}
+            ? 'Subscriptions, pay-per-view unlocks, and direct tips are active.'
+            : 'Upload videos, schedule your queue, and set pricing now. Live payments turn on once billing is connected.'}
         </p>
-        <a class="btn btn-secondary btn-sm btn-block" href="/creators?tab=settings">Configure Monetization</a>
+        ${session
+          ? '<a class="btn btn-contrast btn-sm btn-block" href="/creators?tab=settings">Configure monetization</a>'
+          : '<a class="btn btn-contrast btn-sm btn-block" href="/api/creators/auth/login?next=%2Fcreators%3Ftab%3Dsettings">Sign in to configure</a>'}
       </section>
 
       <section class="rail-card">
