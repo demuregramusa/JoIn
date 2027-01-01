@@ -135,20 +135,32 @@ export function renderCreatorLoginPage({ cfg, readiness, authNotice = '' }) {
 
       <div class="program-grid">
         <div class="program-card">
-          <div class="program-head"><h3>Original Content Rewards</h3><span class="status-pill pending">Checklist</span></div>
-          <p>Real account, bio, published video, terms &amp; payout readiness tracking — zero fabricated impressions.</p>
+          <div class="program-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16l-5.2 2.7 1-5.9-4.3-4.1 5.9-.9z"/></svg>
+          </div>
+          <h3>Original Content Rewards</h3>
+          <p>Track account, profile, published video, terms, and payout readiness in one place.</p>
         </div>
         <div class="program-card">
-          <div class="program-head"><h3>Creator Subscriptions</h3><span class="status-pill ok">${esc(cfg.creatorSharePercent)}% Share</span></div>
-          <p>Recurring monthly memberships ($1–$500/mo), promotional discounts, subscriber lists &amp; fan notes.</p>
+          <div class="program-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <h3>Creator Subscriptions</h3>
+          <p>Monthly memberships ($1–$500/mo) with promo offers, subscriber lists, and fan notes. You keep ${esc(cfg.creatorSharePercent)}%.</p>
         </div>
         <div class="program-card">
-          <div class="program-head"><h3>Vault &amp; PPV Queue</h3><span class="status-pill scheduled">Server-Gated</span></div>
-          <p>Organize clips into folders, save drafts, schedule releases, and sell pay-per-view unlocks ($1–$1,000).</p>
+          <div class="program-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"/><path d="M10 9.2l5.2 2.8L10 14.8z" fill="currentColor" stroke="none"/></svg>
+          </div>
+          <h3>Vault &amp; PPV Queue</h3>
+          <p>Organize clips into folders, save drafts, schedule releases, and sell unlocks ($1–$1,000).</p>
         </div>
         <div class="program-card">
-          <div class="program-head"><h3>Statements &amp; Tips</h3><span class="status-pill ok">CSV + Stripe</span></div>
-          <p>Itemized earnings ledger, configurable tip menu items, Stripe Express onboarding &amp; instant CSV export.</p>
+          <div class="program-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          </div>
+          <h3>Statements &amp; Tips</h3>
+          <p>Itemized earnings ledger, configurable quick-tip presets, direct payouts, and CSV export.</p>
         </div>
       </div>
     </div>

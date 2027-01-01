@@ -222,7 +222,7 @@
         stack.dataset.joinNavItem = '1';
         stack.setAttribute('aria-label', 'Creator tools');
         stack.appendChild(makeExpandedNavItem('/videos', VIDEO_SVG, 'Videos', ''));
-        stack.appendChild(makeExpandedNavItem('/creators', STUDIO_SVG, 'Creator Studio', 'Earn'));
+        stack.appendChild(makeExpandedNavItem('/creators', STUDIO_SVG, 'Creator Studio', ''));
         header.insertBefore(stack, newPostBtn);
         newPostBtn.classList.add('join-after-nav-btn');
         nav.dataset.joinNavMode = 'expanded-signed-in';
@@ -236,7 +236,7 @@
       const navLinks = Array.from(mainList.querySelectorAll('a[href="/public/local"], a[href="/public"], a[href="/explore"], a[href="/about"]'));
       const anchor = navLinks.find((a) => /public\s*feeds/i.test(a.textContent || '')) || navLinks[navLinks.length - 1];
       const videoLi = makeExpandedNavItem('/videos', VIDEO_SVG, 'Videos', '');
-      const studioLi = makeExpandedNavItem('/creators', STUDIO_SVG, 'Creator Studio', 'Earn');
+      const studioLi = makeExpandedNavItem('/creators', STUDIO_SVG, 'Creator Studio', '');
       if (anchor) {
         const anchorLi = anchor.closest('li');
         if (anchorLi && anchorLi.parentElement === mainList) {
@@ -319,7 +319,7 @@
       divider.setAttribute('role', 'separator');
 
       const videosItem = buildMenuItem('/videos', VIDEO_SVG, 'Videos', '');
-      const studioItem = buildMenuItem('/creators', STUDIO_SVG, 'Creator Studio', 'Earn');
+      const studioItem = buildMenuItem('/creators', STUDIO_SVG, 'Creator Studio', '');
 
       if (signOutItem && target === menu) {
         menu.insertBefore(videosItem, signOutItem);

@@ -407,6 +407,36 @@
     });
   }
 
+  // Light / Dark theme toggle (persisted cleanly without inline script)
+  const themeBtn = document.querySelector('[data-theme-toggle]');
+  const themeLabel = document.querySelector('[data-theme-label]');
+  const mql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function currentTheme() {
+    const attr = document.documentElement.dataset.theme;
+    if (attr === 'light' || attr === 'dark') return attr;
+    return mql && mql.matches ? 'dark' : 'light';
+  }
+  function syncThemeLabel() {
+    if (!themeLabel) return;
+    themeLabel.textContent = currentTheme() === 'dark' ? 'Light mode' : 'Dark mode';
+  }
+  try {
+    const saved = window.localStorage.getItem('join-theme');
+    if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+  } catch {}
+  syncThemeLabel();
+  if (mql && typeof mql.addEventListener === 'function') {
+    mql.addEventListener('change', syncThemeLabel);
+  }
+  if (themeBtn) {
+    themeBtn.addEventListener('click', () => {
+      const next = currentTheme() === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try { window.localStorage.setItem('join-theme', next); } catch {}
+      syncThemeLabel();
+    });
+  }
+
   // Logout
   const logoutBtn = document.getElementById('join-logout-btn');
   if (logoutBtn) {
