@@ -512,52 +512,83 @@ def cachebust_and_update_sri() -> None:
     if not packs.exists() or not modified_pack_files:
         return
 
-    # Pass 2: Iteratively rename modified/rewritten pack files and update references (bounded fixed-point)
-    renamed_targets: set[Path] = set()
-    pending: set[Path] = {p.resolve() for p in modified_pack_files if p.exists()}
+    # Pass 2: Cycle-safe BFS transitive closure of all pack files referencing any modified file.
+    # Every file in the closure (both directly patched chunks AND importers whose import URLs change,
+    # including circular ES module imports) gets renamed ONCE with a deterministic generation hash
+    # so returning browsers with 28-day caches can NEVER serve stale bytes against new SRI hashes.
+    pack_candidates = [
+        rf.resolve()
+        for rf in sorted(packs.rglob("*"))
+        if rf.is_file() and rf.suffix in (".js", ".mjs", ".css", ".json") and not rf.name.endswith((".gz", ".br"))
+    ]
+    text_cache: dict[Path, str] = {}
+    for rf in pack_candidates:
+        if rf.suffix in (".js", ".mjs", ".css", ".json"):
+            text_cache[rf] = rf.read_text(encoding="utf-8", errors="ignore")
+
+    dirty_set: set[Path] = set()
+    queue: list[Path] = [p.resolve() for p in modified_pack_files if p.exists()]
+    while queue:
+        cur = queue.pop()
+        if cur in dirty_set or not cur.exists():
+            continue
+        if cur.suffix == ".json" or "sw.js" in cur.name:
+            continue
+        dirty_set.add(cur)
+        cur_name = cur.name
+        pat = re.compile(rf"(?<![A-Za-z0-9_-]){re.escape(cur_name)}(?![A-Za-z0-9_-])")
+        for rf in pack_candidates:
+            if rf in dirty_set or rf.suffix == ".json" or "sw.js" in rf.name:
+                continue
+            txt = text_cache.get(rf, "")
+            if cur_name in txt and pat.search(txt):
+                queue.append(rf)
+
+    h = hashlib.sha256()
+    for p in sorted(dirty_set):
+        h.update(p.name.encode("utf-8"))
+        h.update(p.read_bytes())
+    gen_tag = h.hexdigest()[:6]
+
+    rename_map: dict[str, str] = {}
     all_touched: set[Path] = set()
+    for p in sorted(dirty_set):
+        base_stem = re.sub(r"-jw[0-9a-f]{6}$", "", p.stem)
+        new_name = f"{base_stem}-jw{gen_tag}{p.suffix}"
+        if new_name == p.name:
+            all_touched.add(p)
+            continue
+        target = p.with_name(new_name)
+        p.rename(target)
+        for ext in (".gz", ".br"):
+            old_sc = p.with_name(p.name + ext)
+            if old_sc.exists():
+                old_sc.unlink()
+        rename_map[p.name] = new_name
+        if p in text_cache:
+            text_cache[target] = text_cache.pop(p)
+        all_touched.add(target.resolve())
+        stats["renamed"] += 1
+        log(f"cache-busted (gen {gen_tag}): {p.name} -> {new_name}")
 
-    for _hop in range(6):
-        hop_map: dict[str, str] = {}
-        for p in sorted(pending):
-            if not p.exists() or p.resolve() in renamed_targets:
-                continue
-            if re.search(r"-jw[0-9a-f]{6}$", p.stem):
-                renamed_targets.add(p.resolve())
-                all_touched.add(p.resolve())
-                continue
-            new_name = f"{p.stem}-jw{short_hash(p)}{p.suffix}"
-            target = p.with_name(new_name)
-            p.rename(target)
-            for ext in (".gz", ".br"):
-                old_sc = p.with_name(p.name + ext)
-                if old_sc.exists():
-                    old_sc.unlink()
-            hop_map[p.name] = new_name
-            renamed_targets.add(target.resolve())
-            all_touched.add(target.resolve())
-            stats["renamed"] += 1
-            log(f"cache-busted (hop {_hop + 1}): {p.name} -> {new_name}")
-
-        if not hop_map:
-            break
-
-        next_pending: set[Path] = set()
-        for rf in sorted(packs.rglob("*")):
-            if not rf.is_file() or rf.suffix not in (".js", ".mjs", ".css", ".json") or rf.name.endswith((".gz", ".br")):
-                continue
-            txt = rf.read_text(encoding="utf-8", errors="ignore")
-            orig = txt
-            for old_n, new_n in hop_map.items():
-                if old_n in txt:
-                    txt = re.sub(rf"(?<![A-Za-z0-9_-]){re.escape(old_n)}(?![A-Za-z0-9_-])", new_n, txt)
-            if txt != orig:
-                rf.write_text(txt, encoding="utf-8")
+    if rename_map:
+        combined_re = re.compile(
+            r"(?<![A-Za-z0-9_-])(" + "|".join(re.escape(k) for k in sorted(rename_map, key=len, reverse=True)) + r")(?![A-Za-z0-9_-])"
+        )
+        # Re-scan renamed paths plus untouched manifests/sw.js
+        rewrite_targets = sorted(
+            (p for p in all_touched if p.exists() and p.suffix in (".js", ".mjs", ".css", ".json")),
+        ) + [
+            p for p in pack_candidates if p.exists() and p not in dirty_set and p not in all_touched
+        ]
+        for rf in rewrite_targets:
+            txt = text_cache.get(rf)
+            if txt is None:
+                txt = rf.read_text(encoding="utf-8", errors="ignore")
+            new_txt = combined_re.sub(lambda m: rename_map[m.group(1)], txt)
+            if new_txt != txt:
+                rf.write_text(new_txt, encoding="utf-8")
                 all_touched.add(rf.resolve())
-                # Manifest JSONs keep their well-known names; code/asset files get renamed
-                if rf.suffix != ".json" and "sw.js" not in rf.name and rf.resolve() not in renamed_targets:
-                    next_pending.add(rf.resolve())
-        pending = next_pending
 
     # Refresh gzip sidecars for every touched file
     for rf in sorted(all_touched):

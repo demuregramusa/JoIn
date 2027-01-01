@@ -440,4 +440,56 @@ test('local handles render cleanly as @username without @join.demuregram.org acr
   }
 });
 
+test('cache-busting assigns fresh generation hash to circular importers and recomputes SRI manifest', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { createHash } = await import('node:crypto');
+  const { fileURLToPath } = await import('node:url');
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const patchPy = path.resolve(testDir, '..', '..', 'join-mastodon', 'patch-mastodon-whitelabel.py');
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'join-sri-closure-'));
+  const tmpBrand = fs.mkdtempSync(path.join(os.tmpdir(), 'join-sri-brand-'));
+  try {
+    const packsDir = path.join(tmpRoot, 'public', 'packs');
+    fs.mkdirSync(packsDir, { recursive: true });
+    // Simulate circular imports + an already-hashed chunk like redesign-Bp5zTrU9-jweee6ca.js
+    fs.writeFileSync(
+      path.join(packsDir, 'redesign-Bp5zTrU9-jweee6ca.js'),
+      'import "./leaf-demo.js";\nexport const r = "Mastodon server";\n',
+    );
+    fs.writeFileSync(
+      path.join(packsDir, 'leaf-demo.js'),
+      'import "./redesign-Bp5zTrU9-jweee6ca.js";\nexport const l = "Mastodon web app";\n',
+    );
+    const sri = (name) => 'sha384-' + createHash('sha384').update(fs.readFileSync(path.join(packsDir, name))).digest('base64');
+    fs.writeFileSync(
+      path.join(packsDir, 'manifest.json'),
+      JSON.stringify({
+        a: { file: 'redesign-Bp5zTrU9-jweee6ca.js', integrity: sri('redesign-Bp5zTrU9-jweee6ca.js') },
+        b: { file: 'leaf-demo.js', integrity: sri('leaf-demo.js') },
+      }),
+    );
+
+    execFileSync('python3', [patchPy, tmpBrand, tmpRoot], { stdio: 'pipe' });
+
+    const manifest = JSON.parse(fs.readFileSync(path.join(packsDir, 'manifest.json'), 'utf8'));
+    assert.equal(manifest.a.file.includes('jweee6ca'), false, 'Modified chunk must never retain old -jweee6ca suffix');
+    assert.match(manifest.a.file, /^redesign-Bp5zTrU9-jw[0-9a-f]{6}\.js$/);
+    assert.match(manifest.b.file, /^leaf-demo-jw[0-9a-f]{6}\.js$/);
+    assert.equal(manifest.a.integrity, sri(manifest.a.file));
+    assert.equal(manifest.b.integrity, sri(manifest.b.file));
+
+    const rBody = fs.readFileSync(path.join(packsDir, manifest.a.file), 'utf8');
+    const lBody = fs.readFileSync(path.join(packsDir, manifest.b.file), 'utf8');
+    assert.ok(rBody.includes(manifest.b.file), 'redesign must import fresh leaf filename');
+    assert.ok(lBody.includes(manifest.a.file), 'leaf must import fresh redesign filename');
+    execFileSync('node', ['--check', path.join(packsDir, manifest.a.file)], { stdio: 'pipe' });
+    execFileSync('node', ['--check', path.join(packsDir, manifest.b.file)], { stdio: 'pipe' });
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    fs.rmSync(tmpBrand, { recursive: true, force: true });
+  }
+});
+
+
 
