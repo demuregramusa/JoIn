@@ -491,5 +491,58 @@ test('cache-busting assigns fresh generation hash to circular importers and reco
   }
 });
 
+test('Add cover photo modal, cropper, ImageAltModal, and Edit Profile Done button prevent overlap across desktop and mobile', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const enhanceCss = fs.readFileSync(path.resolve(testDir, '..', '..', 'join-mastodon', 'branding', 'join-enhance.css'), 'utf8');
+  const patchPy = path.resolve(testDir, '..', '..', 'join-mastodon', 'patch-mastodon-whitelabel.py');
 
+  // Keep join-enhance.css free of fixed overlays that could cover controls
+  assert.equal(/position:\s*fixed/i.test(enhanceCss), false);
 
+  // Video/image lightboxes must NOT be capped at 600px (scoped to .dialog-modal)
+  assert.equal(/\.modal-root__modal,\s*dialog\[open\]/s.test(enhanceCss), false);
+  assert.match(enhanceCss, /\.modal-root__modal\.dialog-modal,\s*dialog\[open\]/);
+
+  // Modal stacking sits above notifications/popovers (9999) with 100dvh & safe-area bottom inset
+  assert.match(enhanceCss, /\.modal-root\s*\{[^}]*z-index:\s*10000;/);
+  assert.match(enhanceCss, /\.modal-root__container\s*\{[^}]*height:\s*100dvh;[^}]*z-index:\s*10001;/);
+  assert.match(enhanceCss, /env\(safe-area-inset-bottom\)/);
+  assert.match(enhanceCss, /\.modal-root__modal\.dialog-modal\s*\{[^}]*max-height:\s*min\(88dvh,\s*760px\);[^}]*overflow:\s*hidden;[^}]*backdrop-filter:\s*none\s*!important;/);
+  assert.match(enhanceCss, /\.dialog-modal__content\s*\{[^}]*flex:\s*1\s+1\s+auto;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto;/);
+  assert.match(enhanceCss, /\.dialog-modal__content__actions\s*\{[^}]*position:\s*sticky;[^}]*bottom:\s*0;[^}]*z-index:\s*12;[^}]*flex-wrap:\s*wrap;/);
+
+  // ImageUploadModal / react-easy-crop isolation & responsive alt image
+  assert.match(enhanceCss, /_account_edit_modals__uploadWrapper[\s\S]*?min-height:\s*0;[\s\S]*?justify-content:\s*flex-start;/);
+  assert.match(enhanceCss, /_account_edit_modals__cropContainer[\s\S]*?isolation:\s*isolate;[\s\S]*?z-index:\s*0;[\s\S]*?overflow:\s*hidden;/);
+  assert.match(enhanceCss, /_account_edit_modals__cropActions[\s\S]*?position:\s*sticky;[\s\S]*?bottom:\s*0;[\s\S]*?z-index:\s*12;[\s\S]*?flex-wrap:\s*wrap;/);
+  assert.match(enhanceCss, /_account_edit_modals__altImage[\s\S]*?max-width:\s*100%;[\s\S]*?height:\s*auto;[\s\S]*?flex-shrink:\s*0;/);
+  assert.match(enhanceCss, /@media\s*\(max-width:\s*630px\)[\s\S]*?_account_edit_modals__zoomControl[\s\S]*?flex:\s*1\s+1\s+100%;/);
+
+  // Edit Profile X 3:1 cover banner, crisp avatar ring, sticky ColumnHeader Done button above banner/camera buttons
+  assert.match(enhanceCss, /_comp_column_header__root[\s\S]*?z-index:\s*25;[\s\S]*?isolation:\s*isolate;/);
+  assert.match(enhanceCss, /_feat_account_edit__profileImage[\s\S]*?aspect-ratio:\s*3\s*\/\s*1;[\s\S]*?isolation:\s*isolate;/);
+  assert.match(enhanceCss, /_feat_account_edit__avatar[\s\S]*?z-index:\s*2;[\s\S]*?margin-top:\s*-42px;/);
+  assert.match(enhanceCss, /_feat_account_edit__imageButton[\s\S]*?z-index:\s*3;/);
+
+  // Real patcher run upgrades existing ?v=7 layout links to ?v=8
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'join-v8-layout-'));
+  const tmpBrand = fs.mkdtempSync(path.join(os.tmpdir(), 'join-v8-brand-'));
+  try {
+    const layoutsDir = path.join(tmpRoot, 'app', 'views', 'layouts');
+    fs.mkdirSync(layoutsDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(layoutsDir, 'application.html.haml'),
+      "%html\n  %head\n    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=7' }\n    %script{ src: '/join-enhance.js?v=7', defer: true }\n  %body\n",
+    );
+    execFileSync('python3', [patchPy, tmpBrand, tmpRoot], { stdio: 'pipe' });
+    const out = fs.readFileSync(path.join(layoutsDir, 'application.html.haml'), 'utf8');
+    assert.match(out, /\/join-enhance\.css\?v=8/);
+    assert.match(out, /\/join-enhance\.js\?v=8/);
+    assert.equal(out.includes('?v=7'), false);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    fs.rmSync(tmpBrand, { recursive: true, force: true });
+  }
+});
