@@ -120,7 +120,7 @@ export function renderCreatorLoginPage({ cfg, readiness }) {
       <div class="empty-state">
         <img src="/favicon.svg?v=3" alt="${esc(cfg.brandTm)}" class="empty-brand-mark" />
         <h3>Monetize your audience on ${esc(cfg.brandTm)}</h3>
-        <p>Manage everything in one X- &amp; OnlyFans-style studio: Original Content Rewards eligibility, monthly Subscriptions, Pay-Per-View Vault, scheduled Queue, Fan Tips, Analytics, and Stripe Connect Statements. Creators keep <strong>${esc(cfg.creatorSharePercent)}%</strong>.</p>
+        <p>Manage everything in one creator studio: Original Content Rewards eligibility, monthly Subscriptions, Pay-Per-View Vault, scheduled Queue, Fan Tips, Analytics, and Stripe Connect Statements. Creators keep <strong>${esc(cfg.creatorSharePercent)}%</strong>.</p>
         ${readiness.oauthConfigured
           ? `<a class="btn btn-primary" href="/api/creators/auth/login?next=/creators">Sign in with your JoIn account</a>`
           : `<div class="banner banner-warn">OAuth sign-in is awaiting provisioning (${esc(readiness.missingOAuth.join(', '))}).</div>`}
@@ -471,7 +471,7 @@ export function renderCreatorDashboard({
       <section data-tab-panel="settings" class="${activeTab === 'settings' ? '' : 'hidden'}">
         <div class="panel">
           <h2>Subscription Price, Promos &amp; Tip Menu</h2>
-          <p class="panel-sub">Configure your OnlyFans/X-style membership tier, promotional offer, automatic welcome note, and tip presets.</p>
+          <p class="panel-sub">Configure your monthly membership tier, promotional offer, automatic welcome note, and tip presets.</p>
           <form id="join-settings-form">
             <div class="form-grid">
               <div class="field">

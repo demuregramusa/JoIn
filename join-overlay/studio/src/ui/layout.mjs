@@ -91,7 +91,7 @@ export function renderLayout({
   <link rel="shortcut icon" href="/favicon.ico?v=3" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/studio-assets/styles.css?v=2" />
+  <link rel="stylesheet" href="/studio-assets/styles.css?v=3" />
   <script src="/studio-assets/client.js?v=2" defer></script>
 </head>
 <body>
