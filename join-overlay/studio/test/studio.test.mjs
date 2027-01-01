@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { computeSplit, formatUsd, getConfig, getReadiness } from '../src/config.mjs';
-import { safeReturnPath, signState, verifyState } from '../src/auth.mjs';
+import { internalRequest, safeReturnPath, signState, verifyState } from '../src/auth.mjs';
 import {
   computeAnalyticsBreakdown,
   computeEligibilityChecklist,
@@ -205,14 +205,20 @@ test('X/OnlyFans Creator Studio dashboard & Storefront render cleanly with zero 
   assert.equal(/mastodon/i.test(legalHtml), false);
 });
 
-test('join-enhance assets remove overlapping mobile bar and contain zero inline style mutations', () => {
-  const jsPath = path.resolve('..', 'join-mastodon', 'branding', 'join-enhance.js');
-  const cssPath = path.resolve('..', 'join-mastodon', 'branding', 'join-enhance.css');
-  const clientPath = path.resolve('src', 'ui', 'client.js');
+test('join-enhance assets remove overlapping mobile bar and contain zero inline style mutations', async () => {
+  const { fileURLToPath } = await import('node:url');
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const jsPath = path.resolve(testDir, '..', '..', 'join-mastodon', 'branding', 'join-enhance.js');
+  const cssPath = path.resolve(testDir, '..', '..', 'join-mastodon', 'branding', 'join-enhance.css');
+  const clientPath = path.resolve(testDir, '..', 'src', 'ui', 'client.js');
+  const studioCssPath = path.resolve(testDir, '..', 'src', 'ui', 'styles.css');
+  const pagesPath = path.resolve(testDir, '..', 'src', 'ui', 'pages.mjs');
 
   const enhanceJs = fs.readFileSync(jsPath, 'utf8');
   const enhanceCss = fs.readFileSync(cssPath, 'utf8');
   const clientJs = fs.readFileSync(clientPath, 'utf8');
+  const studioCss = fs.readFileSync(studioCssPath, 'utf8');
+  const pagesMjs = fs.readFileSync(pagesPath, 'utf8');
 
   assert.equal(/position:\s*fixed/i.test(enhanceCss), false, 'join-enhance.css must not use position: fixed overlays that can collide with New Post');
   assert.equal(/\.join-mobile-bar\s*\{/.test(enhanceCss), false, 'Legacy .join-mobile-bar CSS must be removed');
@@ -223,4 +229,53 @@ test('join-enhance assets remove overlapping mobile bar and contain zero inline 
   assert.match(enhanceJs, /join-nav-mini-item/);
   assert.match(enhanceJs, /join-mobile-tab-item/);
   assert.match(enhanceJs, /join-menu-item/);
+  assert.ok(studioCss.indexOf('.mobile-post-btn { display: none; }') > studioCss.indexOf('.btn {'), '.mobile-post-btn hide rule must come after .btn');
+  assert.equal(/OnlyFans-style|OnlyFans\/X-style|X- &amp; OnlyFans/i.test(pagesMjs), false, 'User-facing copy must stay JoIn™-branded');
+});
+
+test('internalRequest preserves Host, X-Forwarded-Host, X-Forwarded-Proto, and form-encoded OAuth body', async () => {
+  const http = await import('node:http');
+  let captured = null;
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      captured = {
+        method: req.method,
+        url: req.url,
+        host: req.headers.host,
+        xfh: req.headers['x-forwarded-host'],
+        xfp: req.headers['x-forwarded-proto'],
+        contentType: req.headers['content-type'],
+        body: Buffer.concat(chunks).toString('utf8'),
+      };
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ access_token: 'tok_test_123' }));
+    });
+  });
+
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const { port } = server.address();
+    const out = await internalRequest(
+      { domain: 'join.demuregram.org', internalApiUrl: `http://127.0.0.1:${port}` },
+      '/oauth/token',
+      {
+        method: 'POST',
+        contentType: 'application/x-www-form-urlencoded',
+        body: { grant_type: 'authorization_code', code: 'abc123', redirect_uri: 'https://join.demuregram.org/api/creators/auth/callback' },
+      },
+    );
+    assert.equal(out.ok, true);
+    assert.equal(out.json.access_token, 'tok_test_123');
+    assert.equal(captured.host, 'join.demuregram.org');
+    assert.equal(captured.xfh, 'join.demuregram.org');
+    assert.equal(captured.xfp, 'https');
+    assert.equal(captured.contentType, 'application/x-www-form-urlencoded');
+    assert.equal(captured.url, '/oauth/token');
+    assert.match(captured.body, /grant_type=authorization_code/);
+    assert.match(captured.body, /code=abc123/);
+  } finally {
+    await new Promise((r) => server.close(r));
+  }
 });

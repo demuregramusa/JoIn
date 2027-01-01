@@ -11,6 +11,7 @@ import {
   createSession,
   destroySession,
   getSession,
+  internalRequest,
   readStateCookie,
   safeReturnPath,
   setSessionCookie,
@@ -149,32 +150,30 @@ app.get('/api/creators/auth/callback', async (req, res) => {
       return res.status(400).send('Expired or invalid OAuth state.');
     }
 
-    const tokenRes = await fetch(`${cfg.internalApiUrl}/oauth/token`, {
+    const tokenRes = await internalRequest(cfg, '/oauth/token', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Host: cfg.domain, 'X-Forwarded-Proto': 'https' },
-      body: JSON.stringify({
+      contentType: 'application/x-www-form-urlencoded',
+      body: {
         grant_type: 'authorization_code',
         code,
         client_id: cfg.oauthClientId,
         client_secret: cfg.oauthClientSecret,
         redirect_uri: `${cfg.baseUrl}/api/creators/auth/callback`,
-      }),
-    });
-    if (!tokenRes.ok) {
-      return res.status(401).send('Could not complete sign-in with JoIn.');
-    }
-    const tokenJson = await tokenRes.json();
-    const accRes = await fetch(`${cfg.internalApiUrl}/api/v1/accounts/verify_credentials`, {
-      headers: {
-        Authorization: `Bearer ${tokenJson.access_token}`,
-        Host: cfg.domain,
-        'X-Forwarded-Proto': 'https',
       },
     });
-    if (!accRes.ok) {
+    if (!tokenRes.ok || !tokenRes.json?.access_token) {
+      const errCode = tokenRes.json?.error || `http_${tokenRes.status}`;
+      console.error(`oauth token exchange failed status=${tokenRes.status} error=${errCode}`);
+      return res.status(401).send('Could not complete sign-in with JoIn.');
+    }
+    const accRes = await internalRequest(cfg, '/api/v1/accounts/verify_credentials', {
+      headers: { Authorization: `Bearer ${tokenRes.json.access_token}` },
+    });
+    if (!accRes.ok || !accRes.json?.id) {
+      console.error(`oauth verify_credentials failed status=${accRes.status}`);
       return res.status(401).send('Could not verify your JoIn account.');
     }
-    const account = await accRes.json();
+    const account = accRes.json;
     const { raw } = await createSession(pool, account);
     setSessionCookie(res, raw);
     return res.redirect(safeReturnPath(parsedState.next || '/creators'));
@@ -200,11 +199,9 @@ async function resolveCreatorProfile(username) {
   );
   if (dbRes.rowCount > 0) return dbRes.rows[0];
   try {
-    const r = await fetch(`${cfg.internalApiUrl}/api/v1/accounts/lookup?acct=${encodeURIComponent(clean)}`, {
-      headers: { Host: cfg.domain, 'X-Forwarded-Proto': 'https' },
-    });
-    if (!r.ok) return null;
-    const acct = await r.json();
+    const r = await internalRequest(cfg, `/api/v1/accounts/lookup?acct=${encodeURIComponent(clean)}`);
+    if (!r.ok || !r.json?.id) return null;
+    const acct = r.json;
     const up = await pool.query(
       `INSERT INTO join_monetization.creator_profiles (account_id, username, display_name, avatar_url, header_url, bio)
        VALUES ($1,$2,$3,$4,$5,$6)
