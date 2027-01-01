@@ -78,7 +78,7 @@ export function renderLayout({ title, activeNav, session, cfg, bodyHtml, descrip
       </nav>
 
       <div class="side-desc">
-        ${esc(cfg.brandTm)} — Connect, share, publish premium videos, and earn directly from your audience. Operated by ${esc(cfg.companyName)}.
+        ${esc(cfg.brandTm)} — Connect, share, publish premium videos, and earn directly from your audience. Operated by ${esc(cfg.companyName)}
       </div>
 
       ${userBlock}
