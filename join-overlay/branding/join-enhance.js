@@ -1,6 +1,15 @@
-/* JoIn™ — White-label polish & native Creator Studio / Videos navigation
+/* JoIn™ — White-label polish & X-style Creator Studio / Videos navigation
  * © 2027 Demure Platforms Inc. All rights reserved.
- * Loaded externally (same-origin) to strictly preserve CSP.
+ * Loaded externally (same-origin) to strictly preserve CSP (zero inline styles).
+ *
+ * Placement mirrors X (Twitter) Creator Studio & navigation IA:
+ *  - Expanded desktop left rail: Videos & Creator Studio sit as crisp single rows
+ *    strictly ABOVE the primary "New Post" button (never overlapping or crowding it).
+ *  - Collapsed desktop rail (64px): compact centered icon-only buttons strictly ABOVE
+ *    the "New Post" compose button (labels & Earn badge hidden so nothing overflows).
+ *  - Mobile (<= 760px): NO floating pills over the compose FAB. Videos is placed
+ *    inside the bottom tab bar (when signed in) and both Videos & Creator Studio live
+ *    inside the Account menu popover and Slide-out navigation drawer.
  */
 (() => {
   'use strict';
@@ -9,23 +18,34 @@
   const SITE_NAME = 'JoIn';
   const SITE_TM = 'JoIn™';
 
+  const VIDEO_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<rect x="2.5" y="4.5" width="19" height="15" rx="3.5"></rect>' +
+    '<path d="M10 9.2l5.2 2.8L10 14.8z" fill="currentColor" stroke="none"></path>' +
+    '</svg>';
+
+  const STUDIO_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 2.5l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16l-5.2 2.7 1-5.9-4.3-4.1 5.9-.9z"></path>' +
+    '</svg>';
+
   function ensureFavicon() {
     const head = document.head;
     if (!head) return;
-    if (!head.querySelector('link[rel="icon"][href="/favicon.svg"]')) {
+    if (!head.querySelector('link[rel="icon"][href^="/favicon.svg"]')) {
       const svg = document.createElement('link');
       svg.rel = 'icon';
       svg.type = 'image/svg+xml';
       svg.href = '/favicon.svg?v=3';
       head.appendChild(svg);
     }
-    // Replace any Mastodon document title references
     if (/mastodon/i.test(document.title)) {
       document.title = document.title.replace(/mastodon/gi, SITE_NAME);
     }
   }
 
   function scrubTextNodes() {
+    if (!document.body) return;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const updates = [];
     let node;
@@ -44,7 +64,6 @@
     }
     for (const [n, next] of updates) n.nodeValue = next;
 
-    // Update powered-by links pointing to joinmastodon.org
     document.querySelectorAll('a[href*="joinmastodon.org"]').forEach((a) => {
       const href = a.getAttribute('href') || '';
       if (href.includes('/apps')) {
@@ -61,7 +80,6 @@
       a.removeAttribute('target');
     });
 
-    // Replace inline elephant wordmark SVGs on auth screens (/auth/sign_in, /auth/sign_up)
     document.querySelectorAll('svg.logo--wordmark').forEach((svg) => {
       if (svg.dataset.joinReplaced) return;
       svg.dataset.joinReplaced = '1';
@@ -75,11 +93,10 @@
       svg.replaceWith(img);
     });
 
-    // Remove Mastodon elephant SVG next to "by Demure Platforms Inc." in sidebar brand lockup
-    document.querySelectorAll('a[href="/legal"] svg, .navigation-panel svg').forEach((svg) => {
+    document.querySelectorAll('a[href="/legal"] svg, nav[aria-label] svg').forEach((svg) => {
+      if (svg.closest('.join-nav-link, .join-nav-mini-link, .join-mobile-tab-link, .join-menu-item')) return;
       const txt = svg.parentElement?.textContent || '';
       if (svg.getAttribute('aria-label') === 'Mastodon' || /by Demure Platforms Inc\./i.test(txt)) {
-        if (svg.closest('.join-nav-link')) return;
         const vb = svg.getAttribute('viewBox') || '';
         if (vb.includes('61 65') || vb.includes('79 75') || svg.classList.contains('logo--icon')) {
           svg.classList.add('join-hidden');
@@ -87,7 +104,6 @@
       }
     });
 
-    // Ensure img[alt="Mastodon"] updated to JoIn
     document.querySelectorAll('img[alt="Mastodon"], img[alt*="mastodon" i]').forEach((img) => {
       img.setAttribute('alt', SITE_NAME);
       if ((img.getAttribute('src') || '').includes('logo')) {
@@ -95,7 +111,6 @@
       }
     });
 
-    // Replace footer heading "Mastodon v5.0.4" cleanly
     document.querySelectorAll('footer h2, section h2').forEach((h2) => {
       const txt = (h2.textContent || '').trim();
       if (/^Mastodon\b/i.test(txt) || /^JoIn™\s*·\s*©/.test(txt)) {
@@ -121,48 +136,206 @@
     });
   }
 
-  function injectCreatorNav() {
-    if (document.getElementById('join-creator-nav')) return;
-    const scope = document.querySelector('nav, aside, [class*="navigation"]') || document;
-    const navLinks = Array.from(scope.querySelectorAll('a[href="/public/local"], a[href="/public"], a[href="/explore"], a[href="/about"]'));
-    const anchor = navLinks.find((a) => /public\s*feeds/i.test(a.textContent || '')) || navLinks[navLinks.length - 1];
-    if (!anchor) return;
-    const listItem = anchor.closest('li') || anchor;
-    const parent = listItem.parentElement;
-    if (!parent) return;
-
-    const section = document.createElement(listItem.tagName === 'LI' ? 'li' : 'div');
-    section.id = 'join-creator-nav';
-    section.className = 'join-nav-section';
-    section.innerHTML = `
-      <a class="join-nav-link" href="/videos">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="2.5" y="4.5" width="19" height="15" rx="3.5"></rect>
-          <path d="M10 9.2l5.2 2.8L10 14.8z" fill="currentColor" stroke="none"></path>
-        </svg>
-        <span>Videos</span>
-      </a>
-      <a class="join-nav-link" href="/creators">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 2.5l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16l-5.2 2.7 1-5.9-4.3-4.1 5.9-.9z"></path>
-        </svg>
-        <span>Creator Studio</span>
-        <span class="join-nav-badge">Earn</span>
-      </a>
-    `;
-    listItem.insertAdjacentElement('afterend', section);
+  function makeExpandedNavItem(href, svgHtml, label, badgeText) {
+    const li = document.createElement('li');
+    li.className = 'join-nav-item';
+    li.dataset.joinNavItem = '1';
+    const a = document.createElement('a');
+    a.className = 'join-nav-link';
+    a.href = href;
+    if (window.location.pathname === href || window.location.pathname.startsWith(href + '/')) {
+      a.setAttribute('aria-current', 'page');
+    }
+    a.innerHTML = `${svgHtml}<span class="join-nav-label">${label}</span>${badgeText ? `<span class="join-nav-badge">${badgeText}</span>` : ''}`;
+    li.appendChild(a);
+    return li;
   }
 
-  function injectMobileBar() {
-    if (document.getElementById('join-mobile-bar')) return;
-    const bar = document.createElement('div');
-    bar.id = 'join-mobile-bar';
-    bar.className = 'join-mobile-bar';
-    bar.innerHTML = `
-      <a class="join-mobile-chip" href="/videos">Videos</a>
-      <a class="join-mobile-chip join-mobile-chip-primary" href="/creators">Creators</a>
-    `;
-    document.body.appendChild(bar);
+  function makeCollapsedNavItem(href, svgHtml, label) {
+    const li = document.createElement('li');
+    li.className = 'join-nav-mini-item';
+    li.dataset.joinNavItem = '1';
+    const a = document.createElement('a');
+    a.className = 'join-nav-mini-link';
+    a.href = href;
+    a.title = label;
+    a.setAttribute('aria-label', label);
+    a.innerHTML = `${svgHtml}<span class="join-sr-only">${label}</span>`;
+    li.appendChild(a);
+    return li;
+  }
+
+  function findNewPostControl(container) {
+    if (!container) return null;
+    const candidates = Array.from(container.querySelectorAll('button, a'));
+    return (
+      candidates.find((el) => {
+        if (el.closest('[data-join-nav-item]')) return false;
+        const txt = (el.textContent || '').trim();
+        const aria = (el.getAttribute('aria-label') || '').trim();
+        const title = (el.getAttribute('title') || '').trim();
+        const cls = String(el.className || '');
+        if (/newPostButton/i.test(cls)) return true;
+        return /^(new\s*post|publish|compose)$/i.test(txt) ||
+          /\b(new\s*post|publish)\b/i.test(aria) ||
+          /\b(new\s*post|publish)\b/i.test(title);
+      }) || null
+    );
+  }
+
+  function injectPanelNav(nav) {
+    if (!nav || nav.dataset.joinNavMode) {
+      // If panel resized/switched between collapsed & expanded, clear stale flag if items disappeared
+      if (nav && nav.querySelector('[data-join-nav-item]')) return;
+      if (nav) delete nav.dataset.joinNavMode;
+    }
+
+    const header = nav.querySelector(':scope > header');
+    const mainList = nav.querySelector(':scope > ul');
+    const rect = nav.getBoundingClientRect();
+    const isCollapsed = !header || (rect.width > 0 && rect.width <= 96);
+
+    // 1. Collapsed desktop icon-only rail (64px wide, NO <header>)
+    if (isCollapsed && mainList) {
+      const newPostBtn = findNewPostControl(mainList);
+      const videoLi = makeCollapsedNavItem('/videos', VIDEO_SVG, 'Videos');
+      const studioLi = makeCollapsedNavItem('/creators', STUDIO_SVG, 'Creator Studio');
+      const newPostLi = newPostBtn ? newPostBtn.closest('li') : null;
+      if (newPostLi && newPostLi.parentElement === mainList) {
+        mainList.insertBefore(videoLi, newPostLi);
+        mainList.insertBefore(studioLi, newPostLi);
+      } else {
+        mainList.appendChild(videoLi);
+        mainList.appendChild(studioLi);
+      }
+      nav.dataset.joinNavMode = 'collapsed';
+      return;
+    }
+
+    // 2. Expanded desktop left rail (signed-in): place Videos & Creator Studio
+    //    strictly ABOVE the primary "New Post" pill button inside <header>, matching X!
+    if (header && nav.dataset.mode !== 'slide-out') {
+      const newPostBtn = findNewPostControl(header);
+      if (newPostBtn && newPostBtn.parentElement === header) {
+        const stack = document.createElement('ul');
+        stack.className = 'join-nav-stack';
+        stack.dataset.joinNavItem = '1';
+        stack.setAttribute('aria-label', 'Creator tools');
+        stack.appendChild(makeExpandedNavItem('/videos', VIDEO_SVG, 'Videos', ''));
+        stack.appendChild(makeExpandedNavItem('/creators', STUDIO_SVG, 'Creator Studio', 'Earn'));
+        header.insertBefore(stack, newPostBtn);
+        newPostBtn.classList.add('join-after-nav-btn');
+        nav.dataset.joinNavMode = 'expanded-signed-in';
+        return;
+      }
+    }
+
+    // 3. Expanded logged-out rail OR mobile slide-out drawer:
+    //    insert crisp single-row <li> siblings matching native Mastodon list items.
+    if (mainList) {
+      const navLinks = Array.from(mainList.querySelectorAll('a[href="/public/local"], a[href="/public"], a[href="/explore"], a[href="/about"]'));
+      const anchor = navLinks.find((a) => /public\s*feeds/i.test(a.textContent || '')) || navLinks[navLinks.length - 1];
+      const videoLi = makeExpandedNavItem('/videos', VIDEO_SVG, 'Videos', '');
+      const studioLi = makeExpandedNavItem('/creators', STUDIO_SVG, 'Creator Studio', 'Earn');
+      if (anchor) {
+        const anchorLi = anchor.closest('li');
+        if (anchorLi && anchorLi.parentElement === mainList) {
+          anchorLi.insertAdjacentElement('afterend', studioLi);
+          anchorLi.insertAdjacentElement('afterend', videoLi);
+          nav.dataset.joinNavMode = 'expanded-list';
+          return;
+        }
+      }
+      mainList.appendChild(videoLi);
+      mainList.appendChild(studioLi);
+      nav.dataset.joinNavMode = 'expanded-list';
+    }
+  }
+
+  function injectCreatorNav() {
+    // Clean up any legacy floating mobile bar if present in cached state
+    const legacy = document.getElementById('join-mobile-bar');
+    if (legacy) legacy.remove();
+
+    // Handle every desktop nav rail AND mobile slide-out drawer
+    document.querySelectorAll('nav[aria-label]').forEach((nav) => {
+      if (nav.closest('[role="menu"]')) return;
+      const aria = (nav.getAttribute('aria-label') || '').toLowerCase();
+      if (aria === 'main' || nav.dataset.mode === 'slide-out' || nav.querySelector('a[href="/explore"], a[href="/public/local"], a[href="/about"]')) {
+        injectPanelNav(nav);
+      }
+    });
+  }
+
+  function injectMobileBottomTab() {
+    // Only on mobile signed-in fixed bottom navigation bar — NEVER floats over Compose FAB!
+    if (window.innerWidth > 760) return;
+    document.querySelectorAll('nav').forEach((nav) => {
+      if (nav.getAttribute('aria-label')) return;
+      if (nav.dataset.joinMobileTab) return;
+      const cs = window.getComputedStyle(nav);
+      if (cs.position !== 'fixed') return;
+      const list = nav.querySelector(':scope > ul');
+      if (!list) return;
+      const items = Array.from(list.children);
+      if (items.length < 4 || list.querySelector('[data-join-mobile-videos]')) return;
+
+      const li = document.createElement('li');
+      li.className = 'join-mobile-tab-item';
+      li.dataset.joinMobileVideos = '1';
+      li.innerHTML = `<a class="join-mobile-tab-link" href="/videos" aria-label="Videos" title="Videos">${VIDEO_SVG}<span class="join-sr-only">Videos</span></a>`;
+      // Place Videos right after Search (index 1), matching X mobile tab bar
+      if (items[1]) {
+        items[1].insertAdjacentElement('afterend', li);
+      } else {
+        list.appendChild(li);
+      }
+      nav.dataset.joinMobileTab = '1';
+    });
+  }
+
+  function injectAccountMenuItems() {
+    // Inject Videos & Creator Studio into the Account dropdown/popover menu (matching X mobile/desktop!)
+    document.querySelectorAll('[role="menu"]').forEach((menu) => {
+      if (menu.dataset.joinMenuInjected) return;
+      const text = menu.textContent || '';
+      if (!/sign\s*out/i.test(text) || !/view\s*profile|settings/i.test(text)) return;
+
+      const items = Array.from(menu.querySelectorAll('[role="menuitem"]'));
+      const signOutItem = items.find((el) => /sign\s*out/i.test(el.textContent || ''));
+      const target = signOutItem ? signOutItem.parentElement : null;
+
+      const buildMenuItem = (href, svgHtml, label, badge) => {
+        const a = document.createElement('a');
+        a.className = 'join-menu-item';
+        a.setAttribute('role', 'menuitem');
+        a.href = href;
+        a.innerHTML = `<span class="join-menu-icon">${svgHtml}</span><span class="join-menu-label">${label}</span>${badge ? `<span class="join-nav-badge">${badge}</span>` : ''}`;
+        return a;
+      };
+
+      const divider = document.createElement('div');
+      divider.className = 'join-menu-divider';
+      divider.setAttribute('role', 'separator');
+
+      const videosItem = buildMenuItem('/videos', VIDEO_SVG, 'Videos', '');
+      const studioItem = buildMenuItem('/creators', STUDIO_SVG, 'Creator Studio', 'Earn');
+
+      if (signOutItem && target === menu) {
+        menu.insertBefore(videosItem, signOutItem);
+        menu.insertBefore(studioItem, signOutItem);
+        menu.insertBefore(divider, signOutItem);
+      } else if (signOutItem && target && target.parentElement === menu) {
+        menu.insertBefore(videosItem, target);
+        menu.insertBefore(studioItem, target);
+        menu.insertBefore(divider, target);
+      } else {
+        menu.appendChild(divider);
+        menu.appendChild(videosItem);
+        menu.appendChild(studioItem);
+      }
+      menu.dataset.joinMenuInjected = '1';
+    });
   }
 
   function injectProfileSubscribeBtn() {
@@ -185,7 +358,8 @@
     ensureFavicon();
     scrubTextNodes();
     injectCreatorNav();
-    injectMobileBar();
+    injectMobileBottomTab();
+    injectAccountMenuItems();
     injectProfileSubscribeBtn();
   }
 
@@ -194,7 +368,7 @@
     timer = setTimeout(() => {
       timer = null;
       run();
-    }, 120);
+    }, 100);
   }
 
   if (document.readyState === 'loading') {
@@ -202,6 +376,7 @@
   } else {
     run();
   }
+  window.addEventListener('resize', schedule);
   const obs = new MutationObserver(schedule);
   obs.observe(document.documentElement, { childList: true, subtree: true });
 })();

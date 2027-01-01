@@ -270,8 +270,8 @@ def patch_haml_and_erb_views() -> None:
                 f"    %meta{{ name: 'copyright', content: '{COPYRIGHT}' }}\n"
                 f"    %meta{{ name: 'author', content: '{COMPANY}' }}\n"
                 f"    %meta{{ property: 'og:site_name', content: '{SITE_TM}' }}\n"
-                "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=2' }\n"
-                "    %script{ src: '/join-enhance.js?v=3', defer: true }\n"
+                "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=4' }\n"
+                "    %script{ src: '/join-enhance.js?v=4', defer: true }\n"
             )
             if "  %body" in t:
                 t = t.replace("  %body", inject + "  %body", 1)
@@ -296,8 +296,8 @@ def patch_haml_and_erb_views() -> None:
                 t = t.replace(
                     "  %body",
                     "    %link{ rel: 'icon', href: '/favicon.svg?v=3', type: 'image/svg+xml' }\n"
-                    "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=2' }\n"
-                    "    %script{ src: '/join-enhance.js?v=2', defer: true }\n"
+                    "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=4' }\n"
+                    "    %script{ src: '/join-enhance.js?v=4', defer: true }\n"
                     "  %body",
                     1,
                 )
@@ -309,6 +309,10 @@ def patch_haml_and_erb_views() -> None:
         orig = t
         if "<title>Mastodon</title>" in t:
             t = t.replace("<title>Mastodon</title>", f"<title>{SITE_TM}</title>")
+        if "title: 'Mastodon'" in t:
+            t = t.replace("title: 'Mastodon'", f"title: '{SITE_NAME}'")
+        if 'title: "Mastodon"' in t:
+            t = t.replace('title: "Mastodon"', f'title: "{SITE_NAME}"')
         if "Mastodon hosted on" in t:
             t = replace_mastodon_copy(t)
         if t != orig:
@@ -379,7 +383,13 @@ def patch_compiled_js_packs() -> None:
 
 
 def patch_meta_and_source_url() -> None:
-    for p in list((ROOT / "config").rglob("*.rb")) + list((ROOT / "lib" / "mastodon").rglob("*.rb")) + list((ROOT / "app").rglob("initial_state*.rb")):
+    targets = (
+        list((ROOT / "config").rglob("*.rb"))
+        + list((ROOT / "config").rglob("*.yml"))
+        + list((ROOT / "lib" / "mastodon").rglob("*.rb"))
+        + list((ROOT / "app").rglob("initial_state*.rb"))
+    )
+    for p in targets:
         t = p.read_text(encoding="utf-8", errors="ignore")
         if "mastodon/mastodon" not in t and "github.com/mastodon/mastodon" not in t:
             continue

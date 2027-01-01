@@ -1,5 +1,5 @@
 /* JoIn™ Creator Studio interactive client module (CSP-safe external JS).
- * © 2027 Demure Platforms Inc.
+ * Zero inline style mutations. © 2027 Demure Platforms Inc.
  */
 (() => {
   'use strict';
@@ -13,7 +13,7 @@
       document.body.appendChild(el);
     }
     el.textContent = msg;
-    el.style.background = isErr ? '#991b1b' : '#0f1020';
+    el.classList.toggle('toast-err', isErr);
     el.classList.add('show');
     clearTimeout(toast._t);
     toast._t = setTimeout(() => el.classList.remove('show'), 4200);
@@ -22,7 +22,10 @@
   async function apiJson(url, opts = {}) {
     const res = await fetch(url, {
       credentials: 'same-origin',
-      headers: { ...(opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(opts.headers || {}) },
+      headers: {
+        ...(opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
+        ...(opts.headers || {}),
+      },
       ...opts,
     });
     const data = await res.json().catch(() => ({}));
@@ -32,26 +35,81 @@
     return data;
   }
 
+  function activateTab(target) {
+    document.querySelectorAll('[data-tab-target]').forEach((b) => b.classList.toggle('active', b.dataset.tabTarget === target));
+    document.querySelectorAll('[data-tab-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.tabPanel !== target));
+    const u = new URL(window.location.href);
+    u.searchParams.set('tab', target);
+    window.history.replaceState({}, '', u.toString());
+  }
+
   // Dashboard tabs
   document.querySelectorAll('[data-tab-target]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.tabTarget;
-      document.querySelectorAll('[data-tab-target]').forEach((b) => b.classList.toggle('active', b === btn));
-      document.querySelectorAll('[data-tab-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.tabPanel !== target));
-      const u = new URL(window.location.href);
-      u.searchParams.set('tab', target);
-      window.history.replaceState({}, '', u.toString());
-    });
+    btn.addEventListener('click', () => activateTab(btn.dataset.tabTarget));
   });
 
-  // Video price input visibility
-  const tierSelect = document.getElementById('video-access-tier');
-  const priceWrap = document.getElementById('video-price-wrap');
-  if (tierSelect && priceWrap) {
-    const sync = () => priceWrap.classList.toggle('hidden', tierSelect.value !== 'ppv');
-    tierSelect.addEventListener('change', sync);
-    sync();
+  // Upload price & schedule field visibility
+  function bindTierAndStatus(tierEl, priceWrapEl, statusEl, scheduleWrapEl) {
+    if (tierEl && priceWrapEl) {
+      const syncTier = () => priceWrapEl.classList.toggle('hidden', tierEl.value !== 'ppv');
+      tierEl.addEventListener('change', syncTier);
+      syncTier();
+    }
+    if (statusEl && scheduleWrapEl) {
+      const syncStatus = () => scheduleWrapEl.classList.toggle('hidden', statusEl.value !== 'scheduled');
+      statusEl.addEventListener('change', syncStatus);
+      syncStatus();
+    }
   }
+  bindTierAndStatus(
+    document.getElementById('video-access-tier'),
+    document.getElementById('video-price-wrap'),
+    document.getElementById('video-status'),
+    document.getElementById('video-schedule-wrap'),
+  );
+  bindTierAndStatus(
+    document.getElementById('edit-video-tier'),
+    document.getElementById('edit-price-wrap'),
+    document.getElementById('edit-video-status'),
+    document.getElementById('edit-schedule-wrap'),
+  );
+
+  // Vault filtering & search
+  let activeVaultFilter = 'all';
+  const vaultSearch = document.getElementById('vault-search-input');
+  function applyVaultFilters() {
+    const q = (vaultSearch?.value || '').trim().toLowerCase();
+    document.querySelectorAll('[data-vault-card]').forEach((card) => {
+      const tier = card.dataset.vaultTier || '';
+      const status = card.dataset.vaultStatus || 'published';
+      const hay = card.dataset.vaultSearch || '';
+      const matchFilter =
+        activeVaultFilter === 'all' ||
+        tier === activeVaultFilter ||
+        status === activeVaultFilter;
+      const matchQuery = !q || hay.includes(q);
+      card.classList.toggle('hidden', !(matchFilter && matchQuery));
+    });
+  }
+  document.querySelectorAll('[data-vault-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeVaultFilter = btn.dataset.vaultFilter || 'all';
+      document.querySelectorAll('[data-vault-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+      applyVaultFilters();
+    });
+  });
+  if (vaultSearch) vaultSearch.addEventListener('input', applyVaultFilters);
+
+  // Subscriber status filters
+  document.querySelectorAll('[data-sub-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.subFilter || 'all';
+      document.querySelectorAll('[data-sub-filter]').forEach((b) => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('[data-sub-row]').forEach((row) => {
+        row.classList.toggle('hidden', f !== 'all' && row.dataset.subStatus !== f);
+      });
+    });
+  });
 
   // Upload Video Form
   const uploadForm = document.getElementById('join-upload-video-form');
@@ -65,8 +123,8 @@
       try {
         const fd = new FormData(uploadForm);
         await apiJson('/api/creators/videos', { method: 'POST', body: fd });
-        toast('Video published to JoIn!');
-        setTimeout(() => window.location.reload(), 650);
+        toast('Saved to your Vault!');
+        setTimeout(() => window.location.reload(), 600);
       } catch (err) {
         toast(err.message, true);
         btn.disabled = false;
@@ -75,7 +133,38 @@
     });
   }
 
-  // Save monetization settings
+  // Edit Video Form
+  const editForm = document.getElementById('join-edit-video-form');
+  if (editForm) {
+    editForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('edit-video-id').value;
+      const fd = new FormData(editForm);
+      const btn = editForm.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        await apiJson(`/api/creators/videos/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            title: fd.get('title'),
+            description: fd.get('description'),
+            access_tier: fd.get('access_tier'),
+            price_usd: fd.get('price_usd'),
+            vault_folder: fd.get('vault_folder'),
+            status: fd.get('status'),
+            publish_at: fd.get('publish_at'),
+          }),
+        });
+        toast('Video updated!');
+        setTimeout(() => window.location.reload(), 450);
+      } catch (err) {
+        toast(err.message, true);
+        btn.disabled = false;
+      }
+    });
+  }
+
+  // Save monetization settings (X + OnlyFans)
   const settingsForm = document.getElementById('join-settings-form');
   if (settingsForm) {
     settingsForm.addEventListener('submit', async (e) => {
@@ -90,7 +179,12 @@
           subscription_price_usd: fd.get('subscription_price_usd'),
           subscription_title: fd.get('subscription_title'),
           subscription_benefits: fd.get('subscription_benefits'),
+          promo_discount_percent: fd.get('promo_discount_percent'),
+          promo_label: fd.get('promo_label'),
+          welcome_message: fd.get('welcome_message'),
+          tip_menu_text: fd.get('tip_menu_text'),
           bio: fd.get('bio'),
+          accept_monetization_terms: fd.get('accept_monetization_terms') === 'on',
         };
         await apiJson('/api/creators/settings', { method: 'PATCH', body: JSON.stringify(payload) });
         toast('Creator monetization settings saved.');
@@ -102,8 +196,79 @@
     });
   }
 
-  // Toggle video publish / delete
+  // Fan note forms
+  document.addEventListener('submit', async (e) => {
+    const form = e.target.closest('[data-fan-note-form]');
+    if (!form) return;
+    e.preventDefault();
+    const id = form.dataset.fanNoteForm;
+    const input = form.querySelector('input[name="fan_note"]');
+    try {
+      await apiJson(`/api/creators/subscribers/${encodeURIComponent(id)}/note`, {
+        method: 'PATCH',
+        body: JSON.stringify({ fan_note: input?.value || '' }),
+      });
+      toast('Fan note saved.');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  // Delegated click handlers
   document.addEventListener('click', async (e) => {
+    const jumpBtn = e.target.closest('[data-jump-tab]');
+    if (jumpBtn) {
+      activateTab(jumpBtn.dataset.jumpTab);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const copyBtn = e.target.closest('[data-copy-text]');
+    if (copyBtn) {
+      const raw = copyBtn.dataset.copyText || '';
+      const full = raw.startsWith('/') ? `${window.location.origin}${raw}` : raw;
+      try {
+        await navigator.clipboard.writeText(full);
+        toast('Link copied to clipboard.');
+      } catch {
+        toast('Could not copy automatically.');
+      }
+      return;
+    }
+
+    const editBtn = e.target.closest('[data-edit-video]');
+    if (editBtn) {
+      const dlg = document.getElementById('join-edit-video-modal');
+      if (!dlg) return;
+      document.getElementById('edit-video-id').value = editBtn.dataset.editVideo || '';
+      document.getElementById('edit-video-title').value = editBtn.dataset.videoTitle || '';
+      document.getElementById('edit-video-desc').value = editBtn.dataset.videoDesc || '';
+      document.getElementById('edit-video-tier').value = editBtn.dataset.videoTier || 'free';
+      document.getElementById('edit-video-price').value = editBtn.dataset.videoPrice || '4.99';
+      document.getElementById('edit-video-folder').value = editBtn.dataset.videoFolder || 'General';
+      document.getElementById('edit-video-status').value = editBtn.dataset.videoStatus || 'published';
+      document.getElementById('edit-video-publish-at').value = editBtn.dataset.videoPublishAt || '';
+      document.getElementById('edit-price-wrap')?.classList.toggle('hidden', editBtn.dataset.videoTier !== 'ppv');
+      document.getElementById('edit-schedule-wrap')?.classList.toggle('hidden', editBtn.dataset.videoStatus !== 'scheduled');
+      dlg.showModal();
+      return;
+    }
+
+    const pubBtn = e.target.closest('[data-publish-now]');
+    if (pubBtn) {
+      try {
+        await apiJson(`/api/creators/videos/${encodeURIComponent(pubBtn.dataset.publishNow)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'published' }),
+        });
+        toast('Video published!');
+        setTimeout(() => window.location.reload(), 450);
+      } catch (err) {
+        toast(err.message, true);
+      }
+      return;
+    }
+
     const delBtn = e.target.closest('[data-delete-video]');
     if (delBtn) {
       if (!window.confirm('Delete this video permanently?')) return;
@@ -172,7 +337,13 @@
     const openTip = e.target.closest('[data-open-tip]');
     if (openTip) {
       const dlg = document.getElementById('join-tip-modal');
-      if (dlg) dlg.showModal();
+      if (dlg) {
+        const amt = openTip.dataset.tipPresetAmount;
+        const lbl = openTip.dataset.tipPresetLabel;
+        if (amt) document.getElementById('tip-amount').value = amt;
+        if (lbl) document.getElementById('tip-msg').value = lbl;
+        dlg.showModal();
+      }
       return;
     }
 
@@ -205,7 +376,7 @@
     }
   });
 
-  // Close video modal safely on backdrop click / Escape
+  // Reset player on dialog close / Escape
   document.querySelectorAll('dialog.modal').forEach((dlg) => {
     dlg.addEventListener('close', () => {
       const vid = dlg.querySelector('video');

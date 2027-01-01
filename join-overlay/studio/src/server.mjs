@@ -19,7 +19,17 @@ import {
   verifyState,
 } from './auth.mjs';
 import { CapabilityUnavailableError, getConfig, getReadiness } from './config.mjs';
-import { canViewVideo, createPool, getCreatorEarningsSummary, initSchema } from './db.mjs';
+import {
+  canViewVideo,
+  computeAnalyticsBreakdown,
+  computeEligibilityChecklist,
+  createPool,
+  getCreatorEarningsSummary,
+  initSchema,
+  isVideoPubliclyVisible,
+  sanitizeFolder,
+  sanitizeTipMenu,
+} from './db.mjs';
 import {
   ensureMediaDir,
   extForImageMime,
@@ -217,7 +227,7 @@ async function requireSession(req, res) {
   return session;
 }
 
-// --- Creator Profile & Monetization Settings ---
+// --- Creator Profile & Monetization Settings (X + OnlyFans) ---
 app.patch('/api/creators/settings', async (req, res) => {
   const session = await requireSession(req, res);
   if (!session) return;
@@ -230,18 +240,80 @@ app.patch('/api/creators/settings', async (req, res) => {
   const title = String(body.subscription_title || 'Creator Supporter').trim().slice(0, 80);
   const benefits = String(body.subscription_benefits || '').trim().slice(0, 500);
   const bio = String(body.bio || '').trim().slice(0, 600);
+  const welcomeMessage = String(body.welcome_message || '').trim().slice(0, 500);
+  const promoRaw = Number.parseInt(String(body.promo_discount_percent ?? '0'), 10);
+  const promoDiscountPercent = Number.isFinite(promoRaw) ? Math.min(80, Math.max(0, promoRaw)) : 0;
+  const promoLabel = String(body.promo_label || '').trim().slice(0, 80);
+  const tipMenu = sanitizeTipMenu(body.tip_menu ?? body.tip_menu_text ?? []);
+  const acceptTerms = Boolean(body.accept_monetization_terms);
   const enabled = Boolean(body.monetization_enabled);
   const tipsEnabled = Boolean(body.tips_enabled);
 
   const up = await pool.query(
     `UPDATE join_monetization.creator_profiles
-     SET monetization_enabled = $1, tips_enabled = $2, subscription_price_cents = $3,
-         subscription_title = $4, subscription_benefits = $5, bio = $6, updated_at = NOW()
-     WHERE account_id = $7
-     RETURNING account_id, username, monetization_enabled, tips_enabled, subscription_price_cents, subscription_title, subscription_benefits, bio`,
-    [enabled, tipsEnabled, priceCents, title, benefits, bio, session.account_id],
+     SET monetization_enabled = $1,
+         tips_enabled = $2,
+         subscription_price_cents = $3,
+         subscription_title = $4,
+         subscription_benefits = $5,
+         bio = $6,
+         welcome_message = $7,
+         promo_discount_percent = $8,
+         promo_label = $9,
+         tip_menu_json = $10,
+         monetization_terms_accepted_at = CASE
+           WHEN $11::boolean THEN COALESCE(monetization_terms_accepted_at, NOW())
+           ELSE monetization_terms_accepted_at
+         END,
+         updated_at = NOW()
+     WHERE account_id = $12
+     RETURNING account_id, username, monetization_enabled, tips_enabled, subscription_price_cents,
+               subscription_title, subscription_benefits, bio, welcome_message,
+               promo_discount_percent, promo_label, tip_menu_json, monetization_terms_accepted_at`,
+    [
+      enabled,
+      tipsEnabled,
+      priceCents,
+      title,
+      benefits,
+      bio,
+      welcomeMessage,
+      promoDiscountPercent,
+      promoLabel,
+      JSON.stringify(tipMenu),
+      acceptTerms,
+      session.account_id,
+    ],
   );
   res.json({ ok: true, profile: up.rows[0] });
+});
+
+// --- Creator Analytics JSON ---
+app.get('/api/creators/analytics', async (req, res) => {
+  const session = await requireSession(req, res);
+  if (!session) return;
+  const [earnings, vids] = await Promise.all([
+    getCreatorEarningsSummary(pool, session.account_id),
+    pool.query(`SELECT * FROM join_monetization.creator_videos WHERE creator_account_id = $1 ORDER BY created_at DESC`, [session.account_id]),
+  ]);
+  const analytics = computeAnalyticsBreakdown(earnings, vids.rows, earnings.ppvByVideo);
+  res.json({ ok: true, earnings, analytics });
+});
+
+// --- Fan Note on Subscriber (OnlyFans Collections) ---
+app.patch('/api/creators/subscribers/:id/note', async (req, res) => {
+  const session = await requireSession(req, res);
+  if (!session) return;
+  const note = String(req.body?.fan_note || '').trim().slice(0, 300);
+  const up = await pool.query(
+    `UPDATE join_monetization.creator_subscriptions
+     SET fan_note = $1, updated_at = NOW()
+     WHERE id = $2 AND creator_account_id = $3
+     RETURNING id, fan_note`,
+    [note, req.params.id, session.account_id],
+  );
+  if (up.rowCount === 0) return res.status(404).json({ error: 'Subscriber record not found.' });
+  res.json({ ok: true, subscriber: up.rows[0] });
 });
 
 // --- Video Upload (streaming multipart directly to private disk) ---
@@ -257,7 +329,7 @@ app.post('/api/creators/videos', async (req, res) => {
 
   const bb = Busboy({
     headers: req.headers,
-    limits: { files: 2, fileSize: cfg.maxUploadBytes, fields: 10 },
+    limits: { files: 2, fileSize: cfg.maxUploadBytes, fields: 16 },
   });
 
   bb.on('field', (name, val) => {
@@ -322,6 +394,18 @@ app.post('/api/creators/videos', async (req, res) => {
       if (!title) throw new Error('Video title is required.');
       const description = String(fields.description || '').slice(0, 1000);
       const accessTier = ['free', 'subscribers', 'ppv'].includes(fields.access_tier) ? fields.access_tier : 'free';
+      const folder = sanitizeFolder(fields.vault_folder);
+      const status = ['published', 'draft', 'scheduled'].includes(fields.status) ? fields.status : 'published';
+      let publishAt = null;
+      if (status === 'scheduled') {
+        const dt = new Date(String(fields.publish_at || ''));
+        if (!Number.isFinite(dt.getTime())) {
+          throw new Error('Choose a valid publish date and time for scheduled videos.');
+        }
+        publishAt = dt.toISOString();
+      }
+      const published = status !== 'draft';
+
       let priceCents = 0;
       if (accessTier === 'ppv') {
         const usd = Number.parseFloat(fields.price_usd || '0');
@@ -334,11 +418,11 @@ app.post('/api/creators/videos', async (req, res) => {
       const id = crypto.randomUUID();
       await pool.query(
         `INSERT INTO join_monetization.creator_videos
-         (id, creator_account_id, title, description, access_tier, price_cents, mime_type, file_size_bytes, storage_key, thumbnail_key)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-        [id, session.account_id, title, description, accessTier, priceCents, videoInfo.mimeType, videoInfo.size, videoInfo.key, thumbInfo?.key || null],
+         (id, creator_account_id, title, description, access_tier, price_cents, mime_type, file_size_bytes, storage_key, thumbnail_key, published, status, publish_at, vault_folder)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        [id, session.account_id, title, description, accessTier, priceCents, videoInfo.mimeType, videoInfo.size, videoInfo.key, thumbInfo?.key || null, published, status, publishAt, folder],
       );
-      return res.status(201).json({ ok: true, id });
+      return res.status(201).json({ ok: true, id, status });
     } catch (err) {
       for (const f of writtenFiles) {
         try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch {}
@@ -348,6 +432,61 @@ app.post('/api/creators/videos', async (req, res) => {
   });
 
   req.pipe(bb);
+});
+
+// --- Update Video in Vault / Queue ---
+app.patch('/api/creators/videos/:id', async (req, res) => {
+  const session = await requireSession(req, res);
+  if (!session) return;
+  const body = req.body || {};
+  const existing = await pool.query(
+    `SELECT * FROM join_monetization.creator_videos WHERE id = $1 AND creator_account_id = $2 LIMIT 1`,
+    [req.params.id, session.account_id],
+  );
+  if (existing.rowCount === 0) return res.status(404).json({ error: 'Video not found.' });
+  const cur = existing.rows[0];
+
+  const title = body.title !== undefined ? String(body.title).trim().slice(0, 140) : cur.title;
+  if (!title) return res.status(400).json({ error: 'Video title is required.' });
+  const description = body.description !== undefined ? String(body.description).trim().slice(0, 1000) : cur.description;
+  const accessTier = body.access_tier && ['free', 'subscribers', 'ppv'].includes(body.access_tier) ? body.access_tier : cur.access_tier;
+  const folder = body.vault_folder !== undefined ? sanitizeFolder(body.vault_folder) : (cur.vault_folder || 'General');
+  const status = body.status && ['published', 'draft', 'scheduled'].includes(body.status) ? body.status : (cur.status || 'published');
+
+  let publishAt = cur.publish_at;
+  if (status === 'published') {
+    publishAt = null;
+  } else if (status === 'scheduled') {
+    const dt = new Date(String(body.publish_at ?? cur.publish_at ?? ''));
+    if (!Number.isFinite(dt.getTime())) {
+      return res.status(400).json({ error: 'Choose a valid publish date and time for scheduled videos.' });
+    }
+    publishAt = dt.toISOString();
+  } else if (status === 'draft') {
+    publishAt = null;
+  }
+
+  let priceCents = Number(cur.price_cents || 0);
+  if (accessTier === 'ppv') {
+    const rawUsd = body.price_usd !== undefined ? Number.parseFloat(String(body.price_usd)) : priceCents / 100;
+    if (!Number.isFinite(rawUsd) || rawUsd < 1 || rawUsd > 1000) {
+      return res.status(400).json({ error: 'PPV price must be between $1.00 and $1,000.00.' });
+    }
+    priceCents = Math.round(rawUsd * 100);
+  } else {
+    priceCents = 0;
+  }
+
+  const published = status !== 'draft';
+  const up = await pool.query(
+    `UPDATE join_monetization.creator_videos
+     SET title = $1, description = $2, access_tier = $3, price_cents = $4,
+         vault_folder = $5, status = $6, publish_at = $7, published = $8
+     WHERE id = $9 AND creator_account_id = $10
+     RETURNING id, title, access_tier, price_cents, vault_folder, status, publish_at, published`,
+    [title, description, accessTier, priceCents, folder, status, publishAt, published, req.params.id, session.account_id],
+  );
+  res.json({ ok: true, video: up.rows[0] });
 });
 
 app.delete('/api/creators/videos/:id', async (req, res) => {
@@ -377,8 +516,13 @@ app.get('/api/creators/media/:id/stream', async (req, res) => {
     const session = await getSession(pool, req);
     const gate = await canViewVideo({ pool, video, viewerAccountId: session?.account_id || null });
     if (!gate.allowed) {
-      return res.status(gate.reason === 'auth_required' ? 401 : 402).json({
-        error: gate.reason === 'auth_required' ? 'Sign in required to watch this paid video.' : 'Subscription or pay-per-view unlock required.',
+      const status = gate.reason === 'not_published' ? 404 : gate.reason === 'auth_required' ? 401 : 402;
+      return res.status(status).json({
+        error: gate.reason === 'auth_required'
+          ? 'Sign in required to watch this paid video.'
+          : gate.reason === 'not_published'
+            ? 'Video is not publicly published yet.'
+            : 'Subscription or pay-per-view unlock required.',
         reason: gate.reason,
       });
     }
@@ -443,7 +587,7 @@ app.post('/api/creators/videos/:id/unlock', async (req, res) => {
        WHERE v.id = $1 LIMIT 1`,
       [req.params.id],
     );
-    if (vRes.rowCount === 0 || vRes.rows[0].access_tier !== 'ppv') {
+    if (vRes.rowCount === 0 || vRes.rows[0].access_tier !== 'ppv' || !isVideoPubliclyVisible(vRes.rows[0])) {
       return res.status(404).json({ error: 'Pay-per-view video not found.' });
     }
     const row = vRes.rows[0];
@@ -558,11 +702,16 @@ app.get('/api/creators/earnings/export.csv', async (req, res) => {
 // --- SSR HTML Pages ---
 app.get('/videos', async (req, res) => {
   const session = await getSession(pool, req);
+  const readiness = getReadiness(cfg);
   const filter = ['all', 'free', 'subscribers', 'ppv'].includes(String(req.query.tier)) ? String(req.query.tier) : 'all';
   const query = String(req.query.q || '').trim().slice(0, 80);
 
   const params = [];
-  const wheres = ['v.published = TRUE'];
+  const wheres = [
+    'v.published = TRUE',
+    "COALESCE(v.status, 'published') <> 'draft'",
+    "(COALESCE(v.status, 'published') <> 'scheduled' OR v.publish_at IS NULL OR v.publish_at <= NOW())",
+  ];
   if (filter !== 'all') {
     params.push(filter);
     wheres.push(`v.access_tier = $${params.length}`);
@@ -588,21 +737,24 @@ app.get('/videos', async (req, res) => {
   );
 
   const bodyHtml = renderVideosPage({ videos, filter, query, session });
-  res.send(renderLayout({ title: 'Videos', activeNav: 'videos', session, cfg, bodyHtml }));
+  res.send(renderLayout({ title: 'Videos', activeNav: 'videos', session, cfg, readiness, bodyHtml }));
 });
+
+const STUDIO_TABS = new Set(['overview', 'analytics', 'vault', 'queue', 'subscribers', 'statements', 'settings']);
+const TAB_ALIASES = { videos: 'vault', subscriptions: 'subscribers', earnings: 'statements', payouts: 'statements' };
 
 app.get('/creators', async (req, res) => {
   const session = await getSession(pool, req);
   const readiness = getReadiness(cfg);
   if (!session) {
     const bodyHtml = renderCreatorLoginPage({ cfg, readiness });
-    return res.send(renderLayout({ title: 'Creator Studio', activeNav: 'creators', session: null, cfg, bodyHtml }));
+    return res.send(renderLayout({ title: 'Creator Studio', activeNav: 'creators', session: null, cfg, readiness, bodyHtml }));
   }
   const [pRes, earnings, vids, subs, ledger, payouts] = await Promise.all([
     pool.query(`SELECT * FROM join_monetization.creator_profiles WHERE account_id = $1 LIMIT 1`, [session.account_id]),
     getCreatorEarningsSummary(pool, session.account_id),
     pool.query(`SELECT * FROM join_monetization.creator_videos WHERE creator_account_id = $1 ORDER BY created_at DESC`, [session.account_id]),
-    pool.query(`SELECT * FROM join_monetization.creator_subscriptions WHERE creator_account_id = $1 AND status = 'active' ORDER BY created_at DESC`, [session.account_id]),
+    pool.query(`SELECT * FROM join_monetization.creator_subscriptions WHERE creator_account_id = $1 ORDER BY created_at DESC`, [session.account_id]),
     pool.query(
       `SELECT created_at, 'Subscription' AS kind, subscriber_account_id AS detail, gross_cents, platform_fee_cents, creator_net_cents
        FROM join_monetization.subscription_ledger WHERE creator_account_id = $1
@@ -618,21 +770,27 @@ app.get('/creators', async (req, res) => {
     pool.query(`SELECT * FROM join_monetization.creator_payouts WHERE creator_account_id = $1 ORDER BY requested_at DESC LIMIT 50`, [session.account_id]),
   ]);
 
-  const activeTab = ['overview', 'videos', 'subscriptions', 'earnings', 'payouts', 'settings'].includes(String(req.query.tab))
-    ? String(req.query.tab)
-    : 'overview';
+  const rawTab = String(req.query.tab || 'overview');
+  const mappedTab = TAB_ALIASES[rawTab] || rawTab;
+  const activeTab = STUDIO_TABS.has(mappedTab) ? mappedTab : 'overview';
+  const profile = pRes.rows[0];
+  const analytics = computeAnalyticsBreakdown(earnings, vids.rows, earnings.ppvByVideo);
+  const eligibility = computeEligibilityChecklist({ profile, earnings, videos: vids.rows, readiness });
+
   const bodyHtml = renderCreatorDashboard({
     cfg,
     readiness,
-    profile: pRes.rows[0],
+    profile,
     earnings,
+    analytics,
+    eligibility,
     videos: vids.rows,
     subscribers: subs.rows,
     ledger: ledger.rows,
     payouts: payouts.rows,
     activeTab,
   });
-  return res.send(renderLayout({ title: 'Creator Studio', activeNav: 'creators', session, cfg, bodyHtml }));
+  return res.send(renderLayout({ title: 'Creator Studio', activeNav: 'creators', session, cfg, readiness, bodyHtml }));
 });
 
 app.get('/creators/u/:username', async (req, res) => {
@@ -646,12 +804,22 @@ app.get('/creators/u/:username', async (req, res) => {
         activeNav: 'creators',
         session,
         cfg,
+        readiness,
         bodyHtml: `<div class="col-body"><div class="empty-state"><h3>Creator not found</h3><p>No JoIn account matches @${String(req.params.username).replace(/[<>&]/g, '')}.</p><a class="btn btn-primary" href="/videos">Browse Videos</a></div></div>`,
       }),
     );
   }
+  const tierFilter = ['all', 'free', 'subscribers', 'ppv'].includes(String(req.query.tier)) ? String(req.query.tier) : 'all';
   const [vRes, subCountRes, isSubRes] = await Promise.all([
-    pool.query(`SELECT * FROM join_monetization.creator_videos WHERE creator_account_id = $1 AND published = TRUE ORDER BY created_at DESC`, [creator.account_id]),
+    pool.query(
+      `SELECT * FROM join_monetization.creator_videos
+       WHERE creator_account_id = $1
+         AND published = TRUE
+         AND COALESCE(status, 'published') <> 'draft'
+         AND (COALESCE(status, 'published') <> 'scheduled' OR publish_at IS NULL OR publish_at <= NOW())
+       ORDER BY created_at DESC`,
+      [creator.account_id],
+    ),
     pool.query(`SELECT COUNT(*)::int AS c FROM join_monetization.creator_subscriptions WHERE creator_account_id = $1 AND status = 'active'`, [creator.account_id]),
     session
       ? pool.query(`SELECT 1 FROM join_monetization.creator_subscriptions WHERE subscriber_account_id = $1 AND creator_account_id = $2 AND status = 'active' AND (current_period_end IS NULL OR current_period_end > NOW()) LIMIT 1`, [session.account_id, creator.account_id])
@@ -666,18 +834,20 @@ app.get('/creators/u/:username', async (req, res) => {
   const bodyHtml = renderStorefrontPage({
     creator,
     videos,
+    tierFilter,
     session,
     isSubscribed: isSubRes.rowCount > 0,
     subscriberCount: Number(subCountRes.rows[0].c),
     readiness,
     notice: String(req.query.checkout || (req.query.unlocked ? 'unlocked' : '')),
   });
-  return res.send(renderLayout({ title: `${creator.display_name || creator.username} (@${creator.username})`, activeNav: 'creators', session, cfg, bodyHtml }));
+  return res.send(renderLayout({ title: `${creator.display_name || creator.username} (@${creator.username})`, activeNav: 'creators', session, cfg, readiness, bodyHtml }));
 });
 
 app.get(['/legal', '/join-terms'], async (req, res) => {
   const session = await getSession(pool, req);
-  res.send(renderLayout({ title: 'Terms, Copyright & Legal', activeNav: 'legal', session, cfg, bodyHtml: renderLegalPage({ cfg }) }));
+  const readiness = getReadiness(cfg);
+  res.send(renderLayout({ title: 'Terms, Copyright & Legal', activeNav: 'legal', session, cfg, readiness, bodyHtml: renderLegalPage({ cfg }) }));
 });
 
 async function start() {
