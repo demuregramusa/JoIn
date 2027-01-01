@@ -105,7 +105,13 @@ export function renderVideosPage({ videos, filter, query, session }) {
   `;
 }
 
-export function renderCreatorLoginPage({ cfg, readiness }) {
+export function renderCreatorLoginPage({ cfg, readiness, authNotice = '' }) {
+  const noticeBanner = authNotice === 'canceled'
+    ? `<div class="banner banner-info">Sign-in was canceled. No permissions were granted. Click below whenever you're ready to connect your JoIn account.</div>`
+    : authNotice === 'error'
+      ? `<div class="banner banner-warn">Sign-in could not be completed. Please try signing in again from this page.</div>`
+      : '';
+
   return `
     <header class="col-header">
       <div class="col-header-row">
@@ -117,6 +123,7 @@ export function renderCreatorLoginPage({ cfg, readiness }) {
       </div>
     </header>
     <div class="col-body">
+      ${noticeBanner}
       <div class="empty-state">
         <img src="/favicon.svg?v=3" alt="${esc(cfg.brandTm)}" class="empty-brand-mark" />
         <h3>Monetize your audience on ${esc(cfg.brandTm)}</h3>

@@ -16,6 +16,7 @@ import {
 import { extForImageMime, extForVideoMime, resolveSafeStoragePath, streamFileWithRange } from '../src/media-store.mjs';
 import {
   renderCreatorDashboard,
+  renderCreatorLoginPage,
   renderLegalPage,
   renderStorefrontPage,
   renderVideosPage,
@@ -278,4 +279,16 @@ test('internalRequest preserves Host, X-Forwarded-Host, X-Forwarded-Proto, and f
   } finally {
     await new Promise((r) => server.close(r));
   }
+});
+
+test('renderCreatorLoginPage displays clear notice when OAuth is canceled or errors', () => {
+  const cfg = getConfig({ LOCAL_DOMAIN: 'join.demuregram.org' });
+  const readiness = getReadiness(cfg);
+  const canceled = renderCreatorLoginPage({ cfg, readiness, authNotice: 'canceled' });
+  assert.match(canceled, /Sign-in was canceled/i);
+  assert.equal(/Invalid OAuth state/i.test(canceled), false);
+
+  const errored = renderCreatorLoginPage({ cfg, readiness, authNotice: 'error' });
+  assert.match(errored, /Sign-in could not be completed/i);
+  assert.equal(/\sstyle="/i.test(canceled + errored), false);
 });

@@ -137,17 +137,63 @@ app.get('/api/creators/auth/login', (req, res) => {
 });
 
 app.get('/api/creators/auth/callback', async (req, res) => {
+  const renderRetryPage = (status, heading, message) => {
+    const readiness = getReadiness(cfg);
+    return res.status(status).send(
+      renderLayout({
+        title: heading,
+        activeNav: 'creators',
+        session: null,
+        cfg,
+        readiness,
+        bodyHtml: `
+          <header class="col-header"><div class="col-header-row"><h1>Creator Studio</h1></div></header>
+          <div class="col-body">
+            <div class="empty-state">
+              <img src="/favicon.svg?v=3" alt="${escHtml(cfg.brandTm)}" class="empty-brand-mark" />
+              <h3>${escHtml(heading)}</h3>
+              <p>${escHtml(message)}</p>
+              <a class="btn btn-primary" href="/api/creators/auth/login?next=/creators">Try Signing In Again</a>
+            </div>
+          </div>`,
+      }),
+    );
+  };
+  const escHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
   try {
+    const oauthError = String(req.query.error || '');
     const code = String(req.query.code || '');
     const state = String(req.query.state || '');
     const cookieState = readStateCookie(req);
     clearStateCookie(res);
+
+    // Handle user clicking "Deny" (OAuth2 error=access_denied) gracefully — no code is sent
+    if (oauthError) {
+      let targetPath = '/creators';
+      if (state && state === cookieState) {
+        const verified = verifyState(state, cfg.sessionSecret || cfg.oauthClientSecret);
+        if (verified?.next) targetPath = safeReturnPath(verified.next);
+      }
+      const sep = targetPath.includes('?') ? '&' : '?';
+      const flag = oauthError === 'access_denied' ? 'canceled' : 'error';
+      return res.redirect(`${targetPath}${sep}auth=${flag}`);
+    }
+
     if (!code || !state || state !== cookieState) {
-      return res.status(400).send('Invalid OAuth state. Please try signing in again.');
+      return renderRetryPage(
+        400,
+        'Sign-in session expired',
+        'That sign-in link is no longer valid (for example, it was already used, opened in another tab, or expired). Start a fresh sign-in below.',
+      );
     }
     const parsedState = verifyState(state, cfg.sessionSecret || cfg.oauthClientSecret);
     if (!parsedState) {
-      return res.status(400).send('Expired or invalid OAuth state.');
+      return renderRetryPage(
+        400,
+        'Sign-in session expired',
+        'That sign-in session could not be verified. Please start a fresh sign-in below.',
+      );
     }
 
     const tokenRes = await internalRequest(cfg, '/oauth/token', {
@@ -164,14 +210,14 @@ app.get('/api/creators/auth/callback', async (req, res) => {
     if (!tokenRes.ok || !tokenRes.json?.access_token) {
       const errCode = tokenRes.json?.error || `http_${tokenRes.status}`;
       console.error(`oauth token exchange failed status=${tokenRes.status} error=${errCode}`);
-      return res.status(401).send('Could not complete sign-in with JoIn.');
+      return renderRetryPage(401, 'Could not complete sign-in', 'Please try signing in with your JoIn account again.');
     }
     const accRes = await internalRequest(cfg, '/api/v1/accounts/verify_credentials', {
       headers: { Authorization: `Bearer ${tokenRes.json.access_token}` },
     });
     if (!accRes.ok || !accRes.json?.id) {
       console.error(`oauth verify_credentials failed status=${accRes.status}`);
-      return res.status(401).send('Could not verify your JoIn account.');
+      return renderRetryPage(401, 'Could not verify your account', 'Please try signing in with your JoIn account again.');
     }
     const account = accRes.json;
     const { raw } = await createSession(pool, account);
@@ -179,7 +225,7 @@ app.get('/api/creators/auth/callback', async (req, res) => {
     return res.redirect(safeReturnPath(parsedState.next || '/creators'));
   } catch (err) {
     console.error('oauth callback error:', err.message);
-    return res.status(500).send('Sign-in failed. Please try again.');
+    return renderRetryPage(500, 'Sign-in failed', 'Something went wrong while signing in. Please try again.');
   }
 });
 
@@ -744,7 +790,8 @@ app.get('/creators', async (req, res) => {
   const session = await getSession(pool, req);
   const readiness = getReadiness(cfg);
   if (!session) {
-    const bodyHtml = renderCreatorLoginPage({ cfg, readiness });
+    const authNotice = ['canceled', 'error'].includes(String(req.query.auth || '')) ? String(req.query.auth) : '';
+    const bodyHtml = renderCreatorLoginPage({ cfg, readiness, authNotice });
     return res.send(renderLayout({ title: 'Creator Studio', activeNav: 'creators', session: null, cfg, readiness, bodyHtml }));
   }
   const [pRes, earnings, vids, subs, ledger, payouts] = await Promise.all([
