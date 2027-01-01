@@ -271,7 +271,7 @@ def patch_haml_and_erb_views() -> None:
                 f"    %meta{{ name: 'author', content: '{COMPANY}' }}\n"
                 f"    %meta{{ property: 'og:site_name', content: '{SITE_TM}' }}\n"
                 "    %link{ rel: 'stylesheet', href: '/join-enhance.css?v=2' }\n"
-                "    %script{ src: '/join-enhance.js?v=2', defer: true }\n"
+                "    %script{ src: '/join-enhance.js?v=3', defer: true }\n"
             )
             if "  %body" in t:
                 t = t.replace("  %body", inject + "  %body", 1)
