@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import http from 'node:http';
+import https from 'node:https';
 import { parse, serialize } from 'cookie';
 
 export const SESSION_COOKIE = 'join_studio_sid';
@@ -146,4 +148,78 @@ export async function destroySession(pool, req) {
 
 export function stripHtml(input) {
   return String(input || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Performs an HTTP request to JoIn's internal web container while explicitly
+ * preserving `Host: <LOCAL_DOMAIN>` and `X-Forwarded-Proto: https`.
+ * Node's built-in fetch() (undici) forbids setting the `Host` header, which
+ * triggers Rails ActionDispatch::HostAuthorization ("Blocked hosts: web:3000").
+ */
+export function internalRequest(cfg, pathAndQuery, { method = 'GET', headers = {}, body = null, contentType = 'application/json', timeoutMs = 15_000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const base = String(cfg.internalApiUrl || 'http://web:3000').replace(/\/+$/, '');
+    const target = new URL(pathAndQuery.startsWith('/') ? pathAndQuery : `/${pathAndQuery}`, base);
+    const transport = target.protocol === 'https:' ? https : http;
+
+    let payload = null;
+    const reqHeaders = {
+      Accept: 'application/json',
+      Host: cfg.domain,
+      'X-Forwarded-Host': cfg.domain,
+      'X-Forwarded-Proto': 'https',
+      ...headers,
+    };
+
+    if (body !== null && body !== undefined) {
+      if (contentType === 'application/x-www-form-urlencoded' && typeof body === 'object') {
+        payload = Buffer.from(new URLSearchParams(body).toString(), 'utf8');
+      } else if (typeof body === 'string') {
+        payload = Buffer.from(body, 'utf8');
+      } else {
+        payload = Buffer.from(JSON.stringify(body), 'utf8');
+      }
+      reqHeaders['Content-Type'] = contentType;
+      reqHeaders['Content-Length'] = String(payload.length);
+    }
+
+    const req = transport.request(
+      {
+        protocol: target.protocol,
+        hostname: target.hostname,
+        port: target.port || (target.protocol === 'https:' ? 443 : 80),
+        path: `${target.pathname}${target.search}`,
+        method,
+        headers: reqHeaders,
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let json = null;
+          try {
+            json = text ? JSON.parse(text) : null;
+          } catch {
+            json = null;
+          }
+          const status = res.statusCode || 0;
+          resolve({
+            ok: status >= 200 && status < 300,
+            status,
+            text,
+            json,
+          });
+        });
+      },
+    );
+
+    req.on('timeout', () => {
+      req.destroy(new Error(`Internal request timed out after ${timeoutMs}ms`));
+    });
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
 }
